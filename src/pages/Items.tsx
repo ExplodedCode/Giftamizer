@@ -93,7 +93,7 @@ export default function Items() {
 					if (!open) setSortMode(null);
 				}}
 				title={sortMode === 'name' ? 'Sort items by name?' : 'Sort items by date added?'}
-				description='This replaces your custom order everywhere your items are shown, including in your groups. Loved and pinned items stay on top.'
+				description='This replaces your custom order everywhere your items are shown, including in your groups. Favorite items stay on top.'
 				confirmText='Sort'
 				loading={saveItemOrder.isLoading}
 				onConfirm={handleSort}

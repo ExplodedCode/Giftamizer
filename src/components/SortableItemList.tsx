@@ -13,7 +13,7 @@ import {
 	useSensor,
 	useSensors,
 } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
 import { useQueryClient } from '@tanstack/react-query';
@@ -76,7 +76,7 @@ export interface SortableItemListProps<T extends ItemType> {
 
 /**
  * Press-and-hold drag-and-drop list of item cards. Items are grouped into
- * their sections (loved, pinned, rest) and only move inside their own
+ * their sections (favorites, then the rest) and only move inside their own
  * section: dragging past the edge holds the item at that section's edge.
  * The window auto-scrolls when dragging near the top or bottom.
  */
@@ -89,16 +89,32 @@ export default function SortableItemList<T extends ItemType>({ items, onMove, re
 	const [activeId, setActiveId] = React.useState<string | null>(null);
 	const suppressClickUntil = React.useRef(0);
 
-	const sectionById = React.useMemo(() => new Map(items.map((item) => [item.id, itemSection(item)])), [items]);
+	// The dropped order, shown from the very render that ends the drag. The
+	// saved order only reaches `items` a moment later (the optimistic cache
+	// update is async), and without this the card would slide back to its old
+	// slot first and then jump to the new one. Cleared once `items` changes.
+	const [pendingOrder, setPendingOrder] = React.useState<string[] | null>(null);
+	React.useEffect(() => {
+		setPendingOrder(null);
+	}, [items]);
+
+	const orderedItems = React.useMemo(() => {
+		if (!pendingOrder) return items;
+		const byId = new Map(items.map((item) => [item.id, item]));
+		const ordered = pendingOrder.map((id) => byId.get(id)).filter((item): item is T => !!item);
+		return ordered.length === items.length ? ordered : items;
+	}, [items, pendingOrder]);
+
+	const sectionById = React.useMemo(() => new Map(orderedItems.map((item) => [item.id, itemSection(item)])), [orderedItems]);
 
 	const sections = React.useMemo(() => {
 		const grouped = new Map<ItemSection, { item: T; index: number }[]>();
-		items.forEach((item, index) => {
+		orderedItems.forEach((item, index) => {
 			const section = itemSection(item);
 			grouped.set(section, [...(grouped.get(section) ?? []), { item, index }]);
 		});
 		return [...grouped.entries()].sort(([a], [b]) => a - b);
-	}, [items]);
+	}, [orderedItems]);
 
 	// Only items in the dragged item's own section are drop targets.
 	const collisionDetection: CollisionDetection = React.useCallback(
@@ -112,7 +128,7 @@ export default function SortableItemList<T extends ItemType>({ items, onMove, re
 		[sectionById]
 	);
 
-	const nameOf = React.useCallback((id: UniqueIdentifier) => items.find((i) => i.id === String(id))?.name ?? 'item', [items]);
+	const nameOf = React.useCallback((id: UniqueIdentifier) => orderedItems.find((i) => i.id === String(id))?.name ?? 'item', [orderedItems]);
 	const announcements: Announcements = React.useMemo(
 		() => ({
 			onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
@@ -128,7 +144,7 @@ export default function SortableItemList<T extends ItemType>({ items, onMove, re
 		suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS;
 	};
 
-	const activeItem = activeId ? items.find((i) => i.id === activeId) : undefined;
+	const activeItem = activeId ? orderedItems.find((i) => i.id === activeId) : undefined;
 
 	return (
 		<DndContext
@@ -146,7 +162,14 @@ export default function SortableItemList<T extends ItemType>({ items, onMove, re
 				navigator.vibrate?.(15);
 			}}
 			onDragEnd={({ active, over }) => {
-				if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
+				if (over && active.id !== over.id) {
+					const ids = orderedItems.map((i) => i.id);
+					const from = ids.indexOf(String(active.id));
+					const to = ids.indexOf(String(over.id));
+					// Same render as the drop, so the ghost animates into the new slot.
+					if (from !== -1 && to !== -1) setPendingOrder(arrayMove(ids, from, to));
+					onMove(String(active.id), String(over.id));
+				}
 				endDrag();
 			}}
 			onDragCancel={endDrag}

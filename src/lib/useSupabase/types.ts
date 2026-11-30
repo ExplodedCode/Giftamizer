@@ -118,10 +118,8 @@ export interface ItemType {
 
 	/** Owner's custom order: lower comes first, within the item's section (see lib/itemOrder.ts). */
 	sort_order?: number;
-	/** Pinned items sit above the rest, below loved ones. */
-	pinned?: boolean;
-	/** "Most Wanted": loved items sit at the very top. */
-	loved?: boolean;
+	/** Favorite (shown as a heart): these sit above the rest. */
+	favorite?: boolean;
 
 	lists?: ItemListType[];
 	newLists?: ListType[];

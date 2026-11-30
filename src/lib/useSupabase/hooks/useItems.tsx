@@ -337,7 +337,7 @@ export const useUpdateItems = () => {
 					queryClient.setQueryData(ITEMS_QUERY_KEY, (prevItems: ItemType[] | undefined) => {
 						if (prevItems) {
 							// Merged, not replaced: the mutation input doesn't carry fields the
-							// dialog doesn't edit (sort_order, pinned, loved, created_at...).
+							// dialog doesn't edit (sort_order, favorite, created_at...).
 							const updatedItems = prevItems.map((item) => {
 								return item.id === item_updated.id ? { ...item, ...item_updated } : item;
 							});
@@ -357,7 +357,7 @@ export const useUpdateItems = () => {
 let itemOrderQueue: Promise<unknown> = Promise.resolve();
 
 /**
- * Saves the user's whole item order plus loved/pinned flags (see lib/itemOrder.ts).
+ * Saves the user's whole item order plus favorite flags (see lib/itemOrder.ts).
  * The cache is updated optimistically so a drop lands instantly; on error it's
  * rolled back and re-fetched. Callers show the error.
  */
@@ -370,8 +370,7 @@ export const useSaveItemOrder = () => {
 			const run = itemOrderQueue.then(async () => {
 				const { error } = await client.rpc('save_item_order', {
 					_item_ids: update.ids,
-					_pinned_ids: update.pinned,
-					_loved_ids: update.loved,
+					_favorite_ids: update.favorite,
 				});
 				if (error) throw error;
 			});

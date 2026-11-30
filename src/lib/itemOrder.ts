@@ -4,20 +4,18 @@ import { ItemType, ListType } from './useSupabase/types';
 // item can be on several lists and a group merges every list shared with it,
 // so every view (My Items, a list, a group) is a filtered slice of this order.
 //
-// Items are ranked in sections - loved, then pinned, then the rest - and by
-// sort_order inside each section. Drags never cross a section; loving/pinning
-// moves an item to the top of its new section.
+// Items are ranked in two sections - favorites, then the rest - and by
+// sort_order inside each section. Drags never cross a section; favoriting or
+// unfavoriting moves an item to the top of its new section.
 
-export const SECTION_LOVED = 0;
-export const SECTION_PINNED = 1;
-export const SECTION_REST = 2;
-export type ItemSection = typeof SECTION_LOVED | typeof SECTION_PINNED | typeof SECTION_REST;
+export const SECTION_FAVORITE = 0;
+export const SECTION_REST = 1;
+export type ItemSection = typeof SECTION_FAVORITE | typeof SECTION_REST;
 
-type Orderable = Pick<ItemType, 'id' | 'sort_order' | 'pinned' | 'loved' | 'created_at'>;
+type Orderable = Pick<ItemType, 'id' | 'sort_order' | 'favorite' | 'created_at'>;
 
-export function itemSection(item: Pick<ItemType, 'pinned' | 'loved'>): ItemSection {
-	if (item.loved) return SECTION_LOVED;
-	if (item.pinned) return SECTION_PINNED;
+export function itemSection(item: Pick<ItemType, 'favorite'>): ItemSection {
+	if (item.favorite) return SECTION_FAVORITE;
 	return SECTION_REST;
 }
 
@@ -41,26 +39,23 @@ export function sortItems<T extends Orderable>(items: T[]): T[] {
 /** The whole new order, as saved by the save_item_order RPC. `ids` position = sort_order - 1. */
 export interface ItemOrderUpdate {
 	ids: string[];
-	pinned: string[];
-	loved: string[];
+	favorite: string[];
 }
 
 function toUpdate(ordered: Orderable[]): ItemOrderUpdate {
 	return {
 		ids: ordered.map((i) => i.id),
-		pinned: ordered.filter((i) => i.pinned).map((i) => i.id),
-		loved: ordered.filter((i) => i.loved).map((i) => i.id),
+		favorite: ordered.filter((i) => i.favorite).map((i) => i.id),
 	};
 }
 
 /** Applies an update to cached items the same way the RPC does (positions start at 1). */
 export function applyItemOrder<T extends ItemType>(items: T[], update: ItemOrderUpdate): T[] {
 	const position = new Map(update.ids.map((id, index) => [id, index + 1]));
-	const pinned = new Set(update.pinned);
-	const loved = new Set(update.loved);
+	const favorite = new Set(update.favorite);
 
 	return items.map((item) =>
-		position.has(item.id) ? { ...item, sort_order: position.get(item.id), pinned: pinned.has(item.id), loved: loved.has(item.id) } : item
+		position.has(item.id) ? { ...item, sort_order: position.get(item.id), favorite: favorite.has(item.id) } : item
 	);
 }
 
@@ -106,12 +101,12 @@ export function moveItem(allItems: ItemType[], visibleIds: string[], activeId: s
 	return toUpdate(ordered);
 }
 
-/** Loves/pins (or un-) an item and moves it to the top of the section it lands in. */
-export function setItemFlag(allItems: ItemType[], id: string, flag: 'loved' | 'pinned', value: boolean): ItemOrderUpdate | null {
+/** Favorites (or unfavorites) an item and moves it to the top of the section it lands in. */
+export function setItemFavorite(allItems: ItemType[], id: string, favorite: boolean): ItemOrderUpdate | null {
 	const item = allItems.find((i) => i.id === id);
 	if (!item) return null;
 
-	const updated = { ...item, [flag]: value };
+	const updated = { ...item, favorite };
 	const ordered = sortItems(allItems.filter((i) => i.id !== id));
 	const section = itemSection(updated);
 
