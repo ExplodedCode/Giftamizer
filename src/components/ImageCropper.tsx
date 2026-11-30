@@ -130,7 +130,7 @@ export default function ImageCropper({ value, onChange, onClick, onClose, disabl
 					className
 				)}
 			>
-				{value ? <img src={value} alt='Selected' className='size-full object-cover' /> : <ImagePlus className='size-24 opacity-60 transition-opacity group-hover:opacity-90' />}
+				{value ? <img src={value} alt='Selected' draggable={false} className='size-full object-cover' /> : <ImagePlus className='size-24 opacity-60 transition-opacity group-hover:opacity-90' />}
 			</button>
 
 			<Dialog open={open} onOpenChange={(next) => (next ? handleOpen() : handleClose())}>
