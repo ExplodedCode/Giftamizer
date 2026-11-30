@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useSnackbar } from '../lib/snackbar';
 
 import { ExtractURLFromText, useGetProfile, useSupabase, useUpdateItems } from '../lib/useSupabase';
+import { cleanCustomFields, hasIncompleteCustomFields, isCustomFieldIncomplete, nextCustomFieldId } from '../lib/customFields';
 import { CustomField, ItemImageDraft, ItemType, ListType, MemberItemType, Profile } from '../lib/useSupabase/types';
 
 import { Link2, Plus, Save, Trash2 } from 'lucide-react';
@@ -58,7 +59,7 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 					name: name.trim(),
 					description: description,
 					links: links.map((l) => l.trim()).filter((l) => l.trim().length !== 0),
-					custom_fields: customFields,
+					custom_fields: cleanCustomFields(customFields),
 					lists: item.lists,
 					newLists: profile?.enable_lists ? lists : [],
 					shopping_item: selectedUser?.user_id ?? null,
@@ -130,7 +131,7 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 				setCustomFields([
 					...customFields,
 					{
-						id: customFields.length,
+						id: nextCustomFieldId(customFields),
 						name: 'Price',
 						value: data.price,
 					},
@@ -237,10 +238,11 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 					))}
 
 					{customFields.map((field, index) => (
-						<div key={index} className='grid grid-cols-12 gap-3'>
-							<FormField label={`Custom Field ${index + 1}`} className='col-span-5'>
+						<div key={field.id} className='grid grid-cols-12 gap-3'>
+							<FormField label={`Custom Field ${index + 1}`} className='col-span-5' error={isCustomFieldIncomplete(field) && field.name.trim().length === 0}>
 								<Input
-									value={customFields.find((f) => f.id === field.id)?.name}
+									value={field.name}
+									aria-invalid={isCustomFieldIncomplete(field) && field.name.trim().length === 0}
 									maxLength={25}
 									onChange={(e) => {
 										setCustomFields(customFields.map((f, i) => (f.id === field.id ? { ...f, name: e.target.value } : f)));
@@ -248,10 +250,11 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 								/>
 							</FormField>
 
-							<FormField label='Value' className='col-span-7'>
+							<FormField label='Value' className='col-span-7' error={isCustomFieldIncomplete(field) && field.value.trim().length === 0}>
 								<div className='relative'>
 									<Input
-										value={customFields.find((f) => f.id === field.id)?.value}
+										value={field.value}
+										aria-invalid={isCustomFieldIncomplete(field) && field.value.trim().length === 0}
 										maxLength={50}
 										className='pr-10'
 										onChange={(e) => {
@@ -277,7 +280,7 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 					{profile?.enable_lists && !shoppingItem && <ListSelector value={lists} onChange={(v) => setLists(v)} />}
 
 					<div className='flex items-center justify-between gap-2'>
-						<Button variant='outline' size='sm' onClick={() => setCustomFields([...customFields, { id: customFields.length, name: '', value: '' }])} disabled={customFields.length === 10}>
+						<Button variant='outline' size='sm' onClick={() => setCustomFields([...customFields, { id: nextCustomFieldId(customFields), name: '', value: '' }])} disabled={customFields.length === 10 || customFields.some((f) => f.name.trim().length === 0 || f.value.trim().length === 0)}>
 							<Plus />
 							Field
 						</Button>
@@ -287,7 +290,7 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 								Cancel
 							</Button>
 
-							<Button onClick={handleSave} disabled={name.trim().length === 0} loading={updateItems.isLoading}>
+							<Button onClick={handleSave} disabled={name.trim().length === 0 || hasIncompleteCustomFields(customFields)} loading={updateItems.isLoading}>
 								Save
 								<Save />
 							</Button>
