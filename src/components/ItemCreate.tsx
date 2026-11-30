@@ -6,6 +6,7 @@ import { useSnackbar } from '../lib/snackbar';
 import { Link2, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 
 import { useSupabase, useCreateItem, useGetProfile, ExtractURLFromText, useUpdateTour, itemTourProgress, useGetTour, useGetItems, SKIP_ITEM_TOUR } from '../lib/useSupabase';
+import { cleanCustomFields, hasIncompleteCustomFields, isCustomFieldIncomplete, nextCustomFieldId } from '../lib/customFields';
 import { CustomField, ItemImageDraft, ListType, Profile } from '../lib/useSupabase/types';
 
 import ListSelector from './ListSelector';
@@ -66,7 +67,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 				name: name.trim(),
 				description: description,
 				links: links.map((l) => l.trim()).filter((l) => l.trim().length !== 0),
-				custom_fields: customFields,
+				custom_fields: cleanCustomFields(customFields),
 				newLists: profile?.enable_lists ? lists : [],
 				shopping_item: selectedUser?.user_id ?? null,
 			})
@@ -125,7 +126,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 				setCustomFields([
 					...customFields,
 					{
-						id: customFields.length,
+						id: nextCustomFieldId(customFields),
 						name: 'Price',
 						value: data.price,
 					},
@@ -331,10 +332,11 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 						))}
 
 						{customFields.map((field, index) => (
-							<div key={index} className='grid grid-cols-12 gap-3'>
-								<FormField label={`Custom Field ${index + 1}`} className='col-span-5'>
+							<div key={field.id} className='grid grid-cols-12 gap-3'>
+								<FormField label={`Custom Field ${index + 1}`} className='col-span-5' error={isCustomFieldIncomplete(field) && field.name.trim().length === 0}>
 									<Input
-										value={customFields.find((f) => f.id === field.id)?.name}
+										value={field.name}
+										aria-invalid={isCustomFieldIncomplete(field) && field.name.trim().length === 0}
 										maxLength={25}
 										onChange={(e) => {
 											setCustomFields(customFields.map((f, i) => (f.id === field.id ? { ...f, name: e.target.value } : f)));
@@ -342,10 +344,11 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 									/>
 								</FormField>
 
-								<FormField label='Value' className='col-span-7'>
+								<FormField label='Value' className='col-span-7' error={isCustomFieldIncomplete(field) && field.value.trim().length === 0}>
 									<div className='relative'>
 										<Input
-											value={customFields.find((f) => f.id === field.id)?.value}
+											value={field.value}
+											aria-invalid={isCustomFieldIncomplete(field) && field.value.trim().length === 0}
 											maxLength={50}
 											className='pr-10'
 											onChange={(e) => {
@@ -376,7 +379,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 								variant='outline'
 								size='sm'
 								onClick={() => {
-									setCustomFields([...customFields, { id: customFields.length, name: '', value: '' }]);
+									setCustomFields([...customFields, { id: nextCustomFieldId(customFields), name: '', value: '' }]);
 
 									if (!tour?.item_custom_fields) {
 										updateTour.mutateAsync({
@@ -384,7 +387,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 										});
 									}
 								}}
-								disabled={customFields.length === 10}
+								disabled={customFields.length === 10 || customFields.some((f) => f.name.trim().length === 0 || f.value.trim().length === 0)}
 							>
 								<Plus />
 								Field
@@ -398,7 +401,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 								<Button
 									{...({ 'tour-element': 'item_create_btn' } as object)}
 									onClick={handleCreate}
-									disabled={name.trim().length === 0 || (shoppingItem && !selectedUser)}
+									disabled={name.trim().length === 0 || (shoppingItem && !selectedUser) || hasIncompleteCustomFields(customFields)}
 									loading={createItem.isLoading}
 								>
 									Create
