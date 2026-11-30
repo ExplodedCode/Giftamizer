@@ -41,6 +41,7 @@ import { Spinner } from './ui/spinner';
 import { Separator } from './ui/separator';
 import { SimpleTooltip } from './ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { Sheet, SheetClose, SheetContent, SheetTitle } from './ui/sheet';
 
 const SIDEBAR_OPEN = 'w-60';
 const SIDEBAR_CLOSED = 'w-16';
@@ -254,6 +255,12 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 		setDrawerOpen(!drawerOpen);
 	};
 
+	// mobile slide-in nav drawer (the desktop sidebar is hidden below md)
+	const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+	React.useEffect(() => {
+		if (isDesktop) setMobileNavOpen(false);
+	}, [isDesktop]);
+
 	const pinnedLists = lists ? [...lists.filter((l) => l.id === DEFAULT_LIST_ID), ...lists.filter((l) => l.id !== DEFAULT_LIST_ID)].filter((l) => l.pinned === true) : [];
 	const pinnedGroups = groups?.filter((g) => g.my_membership[0].pinned === true) ?? [];
 
@@ -289,6 +296,175 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 		}
 	})();
 
+	// Sidebar contents, shared by the desktop <aside> and the mobile drawer.
+	// `expanded` shows labels / pinned sub-items; tour hints only anchor to the desktop copy.
+	const renderSidebarNav = (expanded: boolean, showTourHints: boolean) => (
+		<>
+			<nav className='flex flex-col gap-0.5 px-2'>
+				{feedEnabled && (
+					<Link to='/feed' className={navRowClasses(feedSelected, expanded)}>
+						<NotificationBadge count={feedUnread}>
+							<Newspaper />
+						</NotificationBadge>
+						{expanded && <span className='truncate'>Feed</span>}
+					</Link>
+				)}
+
+				<Link to='/items' className={navRowClasses(itemsSelected, expanded)}>
+					<GiftIcon />
+					{expanded && <span className='truncate'>Items</span>}
+				</Link>
+
+				{profile?.enable_lists && lists && (
+					<>
+						<div className='flex items-center'>
+							<TourHint title={tourListNav()} placement='right-start' open={showTourHints && isDesktop && listNavHint}>
+								<Link
+									to='/lists'
+									className={cn(navRowClasses(!!listsSelected, expanded), 'min-w-0 flex-1')}
+									onClick={() => {
+										if (!tour?.list_nav) {
+											updateTour.mutateAsync({
+												list_nav: true,
+											});
+										}
+									}}
+								>
+									<ClipboardList />
+									{expanded && <span className='truncate'>Lists</span>}
+								</Link>
+							</TourHint>
+							{expanded && pinnedLists.length > 0 && (
+								<button
+									type='button'
+									onClick={(e) => {
+										e.preventDefault();
+										setListsOpen(!listsOpen);
+									}}
+									className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
+								>
+									{listsOpen ? <ChevronUp className='size-4' /> : <ChevronDown className='size-4' />}
+								</button>
+							)}
+						</div>
+						{/* Gated on pin count too — an always-mounted collapse leaves an empty
+						    py-0.5 row (plus the nav's gap on both sides) between the nav items. */}
+						<Collapse in={listsOpen && expanded && pinnedLists.length > 0} unmountOnExit>
+							<div className='flex flex-col gap-0.5 py-0.5'>
+								<TransitionGroup component={null}>
+									{pinnedLists.map((list) => (
+										<Collapse key={list.id}>{renderListItem({ list, location })}</Collapse>
+									))}
+								</TransitionGroup>
+							</div>
+						</Collapse>
+					</>
+				)}
+
+				<div className='flex items-center'>
+					<TourHint title={tourGroupNav()} placement='right-start' open={showTourHints && isDesktop && groupNavHint}>
+						<Link
+							to='/groups'
+							className={cn(navRowClasses(!!groupsSelected, expanded), 'min-w-0 flex-1')}
+							onClick={() => {
+								if (!tour?.group_nav) {
+									updateTour.mutateAsync({
+										group_nav: true,
+									});
+								}
+							}}
+						>
+							<Users />
+							{expanded && <span className='truncate'>Groups</span>}
+						</Link>
+					</TourHint>
+					{expanded && pinnedGroups.length > 0 && (
+						<button
+							type='button'
+							onClick={(e) => {
+								e.preventDefault();
+								setGroupsOpen(!groupsOpen);
+							}}
+							className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
+						>
+							{groupsOpen ? <ChevronUp className='size-4' /> : <ChevronDown className='size-4' />}
+						</button>
+					)}
+				</div>
+				<Collapse in={groupsOpen && expanded && pinnedGroups.length > 0} unmountOnExit>
+					<div className='flex flex-col gap-0.5 py-0.5'>
+						<TransitionGroup component={null}>
+							{pinnedGroups.map((group) => (
+								<Collapse key={group.id}>{renderGroupItem({ group, location })}</Collapse>
+							))}
+						</TransitionGroup>
+					</div>
+				</Collapse>
+			</nav>
+
+			<Separator className='my-2' />
+
+			<nav className='flex flex-col gap-0.5 px-2'>
+				<TourHint title={tourShoppingNav()} placement='right-start' open={showTourHints && isDesktop && shoppingNavHint}>
+					<Link
+						to='/shopping'
+						className={navRowClasses(location.pathname === '/shopping', expanded)}
+						onClick={() => {
+							if (!tour?.shopping_nav) {
+								updateTour.mutateAsync({
+									shopping_nav: true,
+								});
+							}
+						}}
+					>
+						<ShoppingCart />
+						{expanded && <span className='truncate'>Shopping List</span>}
+					</Link>
+				</TourHint>
+			</nav>
+
+			{(profile?.enable_archive || profile?.enable_trash) && (
+				<>
+					<Separator className='my-2' />
+					<nav className='flex flex-col gap-0.5 px-2'>
+						{profile?.enable_archive && (
+							<Link to='/archive' className={navRowClasses(location.pathname === '/archive', expanded)}>
+								<Archive />
+								{expanded && <span className='truncate'>Archive</span>}
+							</Link>
+						)}
+						{profile?.enable_trash && (
+							<Link to='/trash' className={navRowClasses(location.pathname === '/trash', expanded)}>
+								<Trash2 />
+								{expanded && <span className='truncate'>Trash</span>}
+							</Link>
+						)}
+					</nav>
+				</>
+			)}
+
+			<div className='mt-auto flex flex-col pb-2'>
+				{supportConfigured && (
+					<>
+						<nav className='flex flex-col gap-0.5 px-2'>
+							<Link to='/support' className={navRowClasses(location.pathname === '/support', expanded)}>
+								<CircleHelp />
+								{expanded && <span className='truncate'>Support</span>}
+							</Link>
+						</nav>
+						<Separator className='my-2' />
+					</>
+				)}
+				<nav className='flex flex-col gap-0.5 px-2'>
+					<Link to='/account' className={navRowClasses(location.pathname === '/account', expanded)}>
+						<Settings />
+						{expanded && <span className='truncate'>Settings</span>}
+					</Link>
+				</nav>
+			</div>
+		</>
+	);
+
 	return (
 		<div className='min-h-dvh'>
 			{(new Date().getMonth() === 10 || new Date().getMonth() === 11 || new Date().getMonth() === 0) && profile?.enable_snowfall && (
@@ -302,8 +478,8 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 				<button
 					type='button'
 					aria-label='open drawer'
-					onClick={toggleDrawer}
-					className='hidden size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 md:flex'
+					onClick={() => (isDesktop ? toggleDrawer() : setMobileNavOpen(true))}
+					className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 				>
 					<Menu className='size-5' />
 				</button>
@@ -373,23 +549,6 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 								</Link>
 							</DropdownMenuItem>
 
-							{profile?.enable_archive && (
-								<DropdownMenuItem asChild className='md:hidden'>
-									<Link to='/archive'>
-										<Archive />
-										Archive
-									</Link>
-								</DropdownMenuItem>
-							)}
-							{profile?.enable_trash && (
-								<DropdownMenuItem asChild className='md:hidden'>
-									<Link to='/trash'>
-										<Trash2 />
-										Trash
-									</Link>
-								</DropdownMenuItem>
-							)}
-
 							<DropdownMenuItem
 								onClick={() => {
 									client.auth.signOut();
@@ -423,172 +582,37 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 					drawerOpen ? SIDEBAR_OPEN : SIDEBAR_CLOSED,
 				)}
 			>
-				<nav className='flex flex-col gap-0.5 px-2'>
-					{feedEnabled && (
-						<Link to='/feed' className={navRowClasses(feedSelected, drawerOpen)}>
-							<NotificationBadge count={feedUnread}>
-								<Newspaper />
-							</NotificationBadge>
-							{drawerOpen && <span className='truncate'>Feed</span>}
-						</Link>
-					)}
-
-					<Link to='/items' className={navRowClasses(itemsSelected, drawerOpen)}>
-						<GiftIcon />
-						{drawerOpen && <span className='truncate'>Items</span>}
-					</Link>
-
-					{profile?.enable_lists && lists && (
-						<>
-							<div className='flex items-center'>
-								<TourHint title={tourListNav()} placement='right-start' open={isDesktop && listNavHint}>
-									<Link
-										to='/lists'
-										className={cn(navRowClasses(!!listsSelected, drawerOpen), 'min-w-0 flex-1')}
-										onClick={() => {
-											if (!tour?.list_nav) {
-												updateTour.mutateAsync({
-													list_nav: true,
-												});
-											}
-										}}
-									>
-										<ClipboardList />
-										{drawerOpen && <span className='truncate'>Lists</span>}
-									</Link>
-								</TourHint>
-								{drawerOpen && pinnedLists.length > 0 && (
-									<button
-										type='button'
-										onClick={(e) => {
-											e.preventDefault();
-											setListsOpen(!listsOpen);
-										}}
-										className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
-									>
-										{listsOpen ? <ChevronUp className='size-4' /> : <ChevronDown className='size-4' />}
-									</button>
-								)}
-							</div>
-							{/* Gated on pin count too — an always-mounted collapse leaves an empty
-							    py-0.5 row (plus the nav's gap on both sides) between the nav items. */}
-							<Collapse in={listsOpen && drawerOpen && pinnedLists.length > 0} unmountOnExit>
-								<div className='flex flex-col gap-0.5 py-0.5'>
-									<TransitionGroup component={null}>
-										{pinnedLists.map((list) => (
-											<Collapse key={list.id}>{renderListItem({ list, location })}</Collapse>
-										))}
-									</TransitionGroup>
-								</div>
-							</Collapse>
-						</>
-					)}
-
-					<div className='flex items-center'>
-						<TourHint title={tourGroupNav()} placement='right-start' open={isDesktop && groupNavHint}>
-							<Link
-								to='/groups'
-								className={cn(navRowClasses(!!groupsSelected, drawerOpen), 'min-w-0 flex-1')}
-								onClick={() => {
-									if (!tour?.group_nav) {
-										updateTour.mutateAsync({
-											group_nav: true,
-										});
-									}
-								}}
-							>
-								<Users />
-								{drawerOpen && <span className='truncate'>Groups</span>}
-							</Link>
-						</TourHint>
-						{drawerOpen && pinnedGroups.length > 0 && (
-							<button
-								type='button'
-								onClick={(e) => {
-									e.preventDefault();
-									setGroupsOpen(!groupsOpen);
-								}}
-								className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
-							>
-								{groupsOpen ? <ChevronUp className='size-4' /> : <ChevronDown className='size-4' />}
-							</button>
-						)}
-					</div>
-					<Collapse in={groupsOpen && drawerOpen && pinnedGroups.length > 0} unmountOnExit>
-						<div className='flex flex-col gap-0.5 py-0.5'>
-							<TransitionGroup component={null}>
-								{pinnedGroups.map((group) => (
-									<Collapse key={group.id}>{renderGroupItem({ group, location })}</Collapse>
-								))}
-							</TransitionGroup>
-						</div>
-					</Collapse>
-				</nav>
-
-				<Separator className='my-2' />
-
-				<nav className='flex flex-col gap-0.5 px-2'>
-					<TourHint title={tourShoppingNav()} placement='right-start' open={isDesktop && shoppingNavHint}>
-						<Link
-							to='/shopping'
-							className={navRowClasses(location.pathname === '/shopping', drawerOpen)}
-							onClick={() => {
-								if (!tour?.shopping_nav) {
-									updateTour.mutateAsync({
-										shopping_nav: true,
-									});
-								}
-							}}
-						>
-							<ShoppingCart />
-							{drawerOpen && <span className='truncate'>Shopping List</span>}
-						</Link>
-					</TourHint>
-				</nav>
-
-				{(profile?.enable_archive || profile?.enable_trash) && (
-					<>
-						<Separator className='my-2' />
-						<nav className='flex flex-col gap-0.5 px-2'>
-							{profile?.enable_archive && (
-								<Link to='/archive' className={navRowClasses(location.pathname === '/archive', drawerOpen)}>
-									<Archive />
-									{drawerOpen && <span className='truncate'>Archive</span>}
-								</Link>
-							)}
-							{profile?.enable_trash && (
-								<Link to='/trash' className={navRowClasses(location.pathname === '/trash', drawerOpen)}>
-									<Trash2 />
-									{drawerOpen && <span className='truncate'>Trash</span>}
-								</Link>
-							)}
-						</nav>
-					</>
-				)}
-
-				<div className='mt-auto flex flex-col pb-2'>
-					{supportConfigured && (
-						<>
-							<nav className='flex flex-col gap-0.5 px-2'>
-								<Link to='/support' className={navRowClasses(location.pathname === '/support', drawerOpen)}>
-									<CircleHelp />
-									{drawerOpen && <span className='truncate'>Support</span>}
-								</Link>
-							</nav>
-							<Separator className='my-2' />
-						</>
-					)}
-					<nav className='flex flex-col gap-0.5 px-2'>
-						<Link to='/account' className={navRowClasses(location.pathname === '/account', drawerOpen)}>
-							<Settings />
-							{drawerOpen && <span className='truncate'>Settings</span>}
-						</Link>
-					</nav>
-				</div>
+				{renderSidebarNav(drawerOpen, true)}
 			</aside>
 
 			{/* -------------------------------- Main -------------------------------- */}
 			<main className={cn('pt-14 pb-20 transition-[padding] duration-200 ease-in-out md:pb-8', drawerOpen ? MAIN_OPEN : MAIN_CLOSED)}>{children}</main>
+
+			{/* ---------------------------- Mobile nav drawer ---------------------------- */}
+			<Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+				<SheetContent
+					className='md:hidden'
+					onClick={(e) => {
+						// close on any link tap (including the current page); the
+						// lists/groups expand chevrons are buttons, so they stay open
+						if ((e.target as Element).closest('a')) setMobileNavOpen(false);
+					}}
+				>
+					<div className='flex h-14 shrink-0 items-center gap-2 border-b border-border px-3'>
+						<SheetClose
+							aria-label='close drawer'
+							className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+						>
+							<X className='size-5' />
+						</SheetClose>
+						<div className='flex items-center gap-2 px-1.5 py-1'>
+							<GiftIcon className='size-6 text-primary' />
+							<SheetTitle className='text-lg leading-normal'>Giftamizer</SheetTitle>
+						</div>
+					</div>
+					<div className='flex flex-1 flex-col overflow-x-hidden overflow-y-auto pt-2 whitespace-nowrap'>{renderSidebarNav(true, false)}</div>
+				</SheetContent>
+			</Sheet>
 
 			{/* ---------------------------- Mobile bottom nav ---------------------------- */}
 			<nav className='fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t border-border bg-sidebar md:hidden'>
