@@ -28,10 +28,46 @@ import { cn } from '../lib/utils';
 const HOLD_DELAY_MS = 250;
 
 /** The click that follows a drop must not open the item's edit dialog. Touch clicks can arrive a little late. */
-const SUPPRESS_CLICK_MS = 400;
+export const SUPPRESS_CLICK_MS = 400;
 
 /** Put on any element inside an item that must never start a drag (e.g. the card menu, which opens on press). */
 export const NO_DRAG_ATTR = 'data-no-drag';
+
+/** Press-and-hold activation for mouse and touch: moving before the hold delay scrolls or clicks as normal. */
+export function useHoldToDragSensors() {
+	return useSensors(
+		useSensor(MouseSensor, { activationConstraint: { delay: HOLD_DELAY_MS, tolerance: 5 } }),
+		useSensor(TouchSensor, { activationConstraint: { delay: HOLD_DELAY_MS, tolerance: 8 } })
+	);
+}
+
+/**
+ * Wraps a sortable's listeners so only presses that physically start inside
+ * the element (and not on a NO_DRAG_ATTR child) can start a drag. React events
+ * bubble through portals, so without this holding the mouse down inside a
+ * dialog opened from the element would pick the element up.
+ */
+export function useGuardedListeners(listeners: ReturnType<typeof useSortable>['listeners']) {
+	return React.useMemo(() => {
+		if (!listeners) return undefined;
+		return Object.fromEntries(
+			Object.entries(listeners).map(([name, handler]) => [
+				name,
+				(event: React.SyntheticEvent) => {
+					const target = event.target as Element;
+					if (!(event.currentTarget as Node).contains(target)) return;
+					if (target.closest?.(`[${NO_DRAG_ATTR}]`)) return;
+					handler(event);
+				},
+			])
+		);
+	}, [listeners]);
+}
+
+/** Long-press on touch must lift the item, not open Android's context menu. Desktop right-click is untouched. */
+export function preventTouchContextMenu(e: React.MouseEvent) {
+	if ((e.nativeEvent as PointerEvent).pointerType === 'touch') e.preventDefault();
+}
 
 /**
  * onMove handler for a SortableItemList showing `visibleItems` (any filtered
@@ -81,10 +117,7 @@ export interface SortableItemListProps<T extends ItemType> {
  * The window auto-scrolls when dragging near the top or bottom.
  */
 export default function SortableItemList<T extends ItemType>({ items, onMove, renderItem, renderOverlay, disabled, className }: SortableItemListProps<T>) {
-	const sensors = useSensors(
-		useSensor(MouseSensor, { activationConstraint: { delay: HOLD_DELAY_MS, tolerance: 5 } }),
-		useSensor(TouchSensor, { activationConstraint: { delay: HOLD_DELAY_MS, tolerance: 8 } })
-	);
+	const sensors = useHoldToDragSensors();
 
 	const [activeId, setActiveId] = React.useState<string | null>(null);
 	const suppressClickUntil = React.useRef(0);
@@ -208,24 +241,8 @@ interface SortableItemRowProps {
 function SortableItemRow({ id, section, disabled, children }: SortableItemRowProps) {
 	const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id, data: { section }, disabled });
 
-	// The card renders its edit dialog, image lightbox and menu through portals,
-	// and React events bubble through portals. Only presses that physically
-	// start inside this row may start a drag - otherwise holding the mouse in
-	// an open edit dialog would pick the card up.
-	const guardedListeners = React.useMemo(() => {
-		if (!listeners) return undefined;
-		return Object.fromEntries(
-			Object.entries(listeners).map(([name, handler]) => [
-				name,
-				(event: React.SyntheticEvent) => {
-					const target = event.target as Element;
-					if (!(event.currentTarget as Node).contains(target)) return;
-					if (target.closest?.(`[${NO_DRAG_ATTR}]`)) return;
-					handler(event);
-				},
-			])
-		);
-	}, [listeners]);
+	// The card renders its edit dialog, image lightbox and menu through portals.
+	const guardedListeners = useGuardedListeners(listeners);
 
 	return (
 		<div
@@ -234,9 +251,7 @@ function SortableItemRow({ id, section, disabled, children }: SortableItemRowPro
 			// touch-manipulation: swipes still scroll before the hold delay. No text
 			// selection, iOS callout or Android long-press menu while holding.
 			className='relative touch-manipulation select-none [-webkit-touch-callout:none]'
-			onContextMenu={(e) => {
-				if ((e.nativeEvent as PointerEvent).pointerType === 'touch') e.preventDefault();
-			}}
+			onContextMenu={preventTouchContextMenu}
 			{...guardedListeners}
 		>
 			<div className={cn('transition-opacity', isDragging && 'opacity-40')}>{children}</div>
