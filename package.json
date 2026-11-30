@@ -56,7 +56,7 @@
 	},
 	"scripts": {
 		"dev": "vite",
-		"start": "vite",
+		"start": "vite --host",
 		"build": "tsc --noEmit && vite build",
 		"preview": "vite preview"
 	},
