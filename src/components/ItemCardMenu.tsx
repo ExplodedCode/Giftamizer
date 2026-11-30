@@ -1,10 +1,12 @@
 import React from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from '../lib/snackbar';
 
-import { Archive, ArchiveRestore, EllipsisVertical, History, Pencil, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, EllipsisVertical, Heart, HeartOff, History, Pencil, Trash2 } from 'lucide-react';
 
-import { useArchiveItem, useDeleteItem, useGetProfile, useRestoreItem } from '../lib/useSupabase';
+import { ITEMS_QUERY_KEY, useArchiveItem, useDeleteItem, useGetProfile, useRestoreItem, useSaveItemOrder } from '../lib/useSupabase';
 import { ItemType, MemberItemType } from '../lib/useSupabase/types';
+import { setItemFavorite } from '../lib/itemOrder';
 
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -50,6 +52,22 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 		}
 	};
 
+	// Favoriting moves the item to the top of its new section, which renumbers
+	// the user's whole order - read the full list at click time rather than
+	// subscribing every card's menu to the items query.
+	const queryClient = useQueryClient();
+	const saveItemOrder = useSaveItemOrder();
+	const canFavorite = !item.archived && !item.deleted && !item.shopping_item;
+	const handleFavorite = async (favorite: boolean) => {
+		const allItems = queryClient.getQueryData<ItemType[]>(ITEMS_QUERY_KEY);
+		const update = allItems ? setItemFavorite(allItems, item.id, favorite) : null;
+		if (!update) return;
+
+		await saveItemOrder.mutateAsync({ ...update, analyticsAction: favorite ? 'Favorite Item' : 'Unfavorite Item' }).catch((err) => {
+			enqueueSnackbar(`Unable to ${favorite ? 'favorite' : 'unfavorite'} item! ${err.message}`, { variant: 'error' });
+		});
+	};
+
 	const restoreItem = useRestoreItem();
 	const handleRestore = async (id: string) => {
 		await restoreItem.mutateAsync(id).catch((err) => {
@@ -75,6 +93,13 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 						<DropdownMenuItem onClick={onEdit}>
 							<Pencil />
 							Edit
+						</DropdownMenuItem>
+					)}
+
+					{canFavorite && (
+						<DropdownMenuItem onClick={() => handleFavorite(!item.favorite)}>
+							{item.favorite ? <HeartOff /> : <Heart />}
+							{item.favorite ? 'Unfavorite' : 'Favorite'}
 						</DropdownMenuItem>
 					)}
 

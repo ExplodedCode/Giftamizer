@@ -12,13 +12,14 @@ import { getSignedUrls, collectItemImagePaths, resolveItemImages } from '../stor
 const MEMBER_ITEMS_QUERY_KEY = ['items'];
 export const CLAIMED_ITEMS_QUERY_KEY = ['claimed_items'];
 
-export const useGetMemberItems = (group_id: string, user_id: string, list_id?: string) => {
+export const useGetMemberItems = (group_id: string, user_id: string, list_id?: string, enabled: boolean = true) => {
 	const { client } = useSupabase();
 
 	return useQuery({
 		// disable data cacheing
 		staleTime: 0,
 		cacheTime: 0,
+		enabled,
 
 		queryKey: [...GROUPS_QUERY_KEY, group_id, user_id, ...MEMBER_ITEMS_QUERY_KEY, list_id],
 		queryFn: async (): Promise<MemberItemType[]> => {
@@ -53,6 +54,7 @@ export const useGetMemberItems = (group_id: string, user_id: string, list_id?: s
 						.eq('user_id', user_id)
 						.eq('items_lists.lists.child_list', false)
 						.eq('items_lists.lists.lists_groups.group_id', group_id)
+						.order('sort_order', { ascending: true })
 						.order('position', { foreignTable: 'item_images' });
 				} else {
 					res = await client
@@ -68,6 +70,7 @@ export const useGetMemberItems = (group_id: string, user_id: string, list_id?: s
 						)
 						.eq('user_id', user_id)
 						.is('shopping_item', null)
+						.order('sort_order', { ascending: true })
 						.order('position', { foreignTable: 'item_images' });
 				}
 				if (res.error) throw res.error;
@@ -101,6 +104,7 @@ export const useGetMemberItems = (group_id: string, user_id: string, list_id?: s
 					.is('shopping_item', null)
 					.eq('items_lists.lists.id', list_id)
 					.eq('items_lists.lists.lists_groups.group_id', group_id)
+					.order('sort_order', { ascending: true })
 					.order('position', { foreignTable: 'item_images' });
 				if (res.error) throw res.error;
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { useSnackbar } from '../lib/snackbar';
 
 import { useEmptyTrash, useGetItems } from '../lib/useSupabase';
+import { sortItems } from '../lib/itemOrder';
 
 import { Trash2 } from 'lucide-react';
 
@@ -22,7 +23,7 @@ export default function ItemsTrash() {
 		}
 	}, [isError, error, enqueueSnackbar]);
 
-	const deletedItems = items?.filter((i) => i.deleted);
+	const deletedItems = items && sortItems(items.filter((i) => i.deleted));
 
 	const emptyTrash = useEmptyTrash();
 	const handleEmptyTrash = async () => {

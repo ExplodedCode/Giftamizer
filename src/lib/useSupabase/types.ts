@@ -116,6 +116,11 @@ export interface ItemType {
 	deleted: boolean;
 	shopping_item: string | null;
 
+	/** Owner's custom order: lower comes first, within the item's section (see lib/itemOrder.ts). */
+	sort_order?: number;
+	/** Favorite (shown as a heart): these sit above the rest. */
+	favorite?: boolean;
+
 	lists?: ItemListType[];
 	newLists?: ListType[];
 
