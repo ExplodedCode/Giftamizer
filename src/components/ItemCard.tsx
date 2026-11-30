@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { Baby, ChevronLeft, ChevronRight, ClipboardList, EllipsisVertical, ExternalLink, Gift, Heart, Images, Pin, X } from 'lucide-react';
+import { Baby, ChevronLeft, ChevronRight, ClipboardList, EllipsisVertical, ExternalLink, Gift, Heart, Images, X } from 'lucide-react';
 
 import ItemCardMenu from './ItemCardMenu';
 import { NO_DRAG_ATTR } from './SortableItemList';
@@ -141,22 +141,13 @@ export default function ItemCard({ index, item, editable, showStatus, overlay }:
 						<div className='flex items-start gap-2'>
 							<p className='line-clamp-2 min-w-0 font-semibold sm:text-lg'>{item.name}</p>
 
-							{(item.loved || item.pinned) && (
-								<div className='relative z-10 flex shrink-0 items-center gap-1 pt-0.5 sm:pt-1'>
-									{item.loved && (
-										<SimpleTooltip title='Most Wanted'>
-											<span role='img' aria-label='Most Wanted' className='flex'>
-												<Heart className='size-4 fill-current text-festive sm:size-5' />
-											</span>
-										</SimpleTooltip>
-									)}
-									{item.pinned && (
-										<SimpleTooltip title='Pinned'>
-											<span role='img' aria-label='Pinned' className='flex'>
-												<Pin className='size-4 fill-current text-primary sm:size-5' />
-											</span>
-										</SimpleTooltip>
-									)}
+							{item.favorite && (
+								<div className='relative z-10 flex shrink-0 items-center pt-0.5 sm:pt-1'>
+									<SimpleTooltip title='Favorite'>
+										<span role='img' aria-label='Favorite' className='flex'>
+											<Heart className='size-4 fill-current text-festive sm:size-5' />
+										</span>
+									</SimpleTooltip>
 								</div>
 							)}
 						</div>

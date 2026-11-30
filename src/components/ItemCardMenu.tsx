@@ -2,11 +2,11 @@ import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from '../lib/snackbar';
 
-import { Archive, ArchiveRestore, EllipsisVertical, Heart, HeartOff, History, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, EllipsisVertical, Heart, HeartOff, History, Pencil, Trash2 } from 'lucide-react';
 
 import { ITEMS_QUERY_KEY, useArchiveItem, useDeleteItem, useGetProfile, useRestoreItem, useSaveItemOrder } from '../lib/useSupabase';
 import { ItemType, MemberItemType } from '../lib/useSupabase/types';
-import { setItemFlag } from '../lib/itemOrder';
+import { setItemFavorite } from '../lib/itemOrder';
 
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -52,20 +52,19 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 		}
 	};
 
-	// Loving/pinning moves the item to the top of its new section, which renumbers
+	// Favoriting moves the item to the top of its new section, which renumbers
 	// the user's whole order - read the full list at click time rather than
 	// subscribing every card's menu to the items query.
 	const queryClient = useQueryClient();
 	const saveItemOrder = useSaveItemOrder();
-	const canFlag = !item.archived && !item.deleted && !item.shopping_item;
-	const handleFlag = async (flag: 'loved' | 'pinned', value: boolean) => {
+	const canFavorite = !item.archived && !item.deleted && !item.shopping_item;
+	const handleFavorite = async (favorite: boolean) => {
 		const allItems = queryClient.getQueryData<ItemType[]>(ITEMS_QUERY_KEY);
-		const update = allItems ? setItemFlag(allItems, item.id, flag, value) : null;
+		const update = allItems ? setItemFavorite(allItems, item.id, favorite) : null;
 		if (!update) return;
 
-		const action = `${value ? '' : 'Un'}${flag === 'loved' ? 'love' : 'pin'} Item`;
-		await saveItemOrder.mutateAsync({ ...update, analyticsAction: action.charAt(0).toUpperCase() + action.slice(1) }).catch((err) => {
-			enqueueSnackbar(`Unable to ${value ? '' : 'un'}${flag === 'loved' ? 'love' : 'pin'} item! ${err.message}`, { variant: 'error' });
+		await saveItemOrder.mutateAsync({ ...update, analyticsAction: favorite ? 'Favorite Item' : 'Unfavorite Item' }).catch((err) => {
+			enqueueSnackbar(`Unable to ${favorite ? 'favorite' : 'unfavorite'} item! ${err.message}`, { variant: 'error' });
 		});
 	};
 
@@ -97,17 +96,10 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 						</DropdownMenuItem>
 					)}
 
-					{canFlag && (
-						<DropdownMenuItem onClick={() => handleFlag('loved', !item.loved)}>
-							{item.loved ? <HeartOff /> : <Heart />}
-							{item.loved ? 'Unlove' : 'Love (Most Wanted)'}
-						</DropdownMenuItem>
-					)}
-
-					{canFlag && (
-						<DropdownMenuItem onClick={() => handleFlag('pinned', !item.pinned)}>
-							{item.pinned ? <PinOff /> : <Pin />}
-							{item.pinned ? 'Unpin' : 'Pin to top'}
+					{canFavorite && (
+						<DropdownMenuItem onClick={() => handleFavorite(!item.favorite)}>
+							{item.favorite ? <HeartOff /> : <Heart />}
+							{item.favorite ? 'Unfavorite' : 'Favorite'}
 						</DropdownMenuItem>
 					)}
 

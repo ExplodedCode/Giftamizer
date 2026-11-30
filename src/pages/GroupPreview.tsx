@@ -20,7 +20,7 @@ import { PageHeader } from '../components/ui/page-header';
  * Your own items exactly as the members of a group see them, editable in place
  * (/groups/:group/:you, or /groups/:group/:you_:listId for one of your child
  * lists). Built from your own items cache rather than the member query, so
- * adding, editing, deleting, loving/pinning and reordering here show up on My
+ * adding, editing, deleting, favoriting and reordering here show up on My
  * Items and your list pages at once (and vice versa).
  *
  * Items added here go on every one of your lists shared with this group, or
