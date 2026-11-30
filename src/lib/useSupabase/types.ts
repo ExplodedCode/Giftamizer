@@ -116,6 +116,13 @@ export interface ItemType {
 	deleted: boolean;
 	shopping_item: string | null;
 
+	/** Owner's custom order: lower comes first, within the item's section (see lib/itemOrder.ts). */
+	sort_order?: number;
+	/** Pinned items sit above the rest, below loved ones. */
+	pinned?: boolean;
+	/** "Most Wanted": loved items sit at the very top. */
+	loved?: boolean;
+
 	lists?: ItemListType[];
 	newLists?: ListType[];
 

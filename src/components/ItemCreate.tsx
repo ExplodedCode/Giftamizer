@@ -23,10 +23,11 @@ import { LinearProgress } from './ui/spinner';
 import { SimpleTooltip } from './ui/tooltip';
 
 interface ItemCreateProps {
-	defaultList?: ListType;
+	/** Lists preselected when the dialog opens: the current list, or every list shared with a group. */
+	defaultLists?: ListType[];
 	shoppingItem?: boolean;
 }
-export default function ItemCreate({ defaultList, shoppingItem }: ItemCreateProps) {
+export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreateProps) {
 	const { enqueueSnackbar } = useSnackbar();
 	const navigate = useNavigate();
 	const location = useLocation();
@@ -40,7 +41,16 @@ export default function ItemCreate({ defaultList, shoppingItem }: ItemCreateProp
 	const [description, setDescription] = React.useState('');
 	const [links, setLinks] = React.useState<string[]>(['']);
 	const [customFields, setCustomFields] = React.useState<CustomField[]>([]);
-	const [lists, setLists] = React.useState<ListType[]>(defaultList ? [defaultList] : []);
+	const [lists, setLists] = React.useState<ListType[]>(defaultLists ?? []);
+
+	// Re-seed each time the dialog opens: the page can switch lists without
+	// remounting this component, and a group's shared lists may load after it
+	// mounted. Only on open, so a refetch can't reset the user's picks.
+	const wasOpen = React.useRef(false);
+	React.useEffect(() => {
+		if (open && !wasOpen.current) setLists(defaultLists ?? []);
+		wasOpen.current = open;
+	}, [open, defaultLists]);
 
 	const [selectedUser, setSelectedUser] = React.useState<Profile>();
 
@@ -81,7 +91,7 @@ export default function ItemCreate({ defaultList, shoppingItem }: ItemCreateProp
 		setDescription('');
 		setLinks(['']);
 		setCustomFields([]);
-		setLists(defaultList ? [defaultList] : []);
+		setLists(defaultLists ?? []);
 
 		setSelectedUser(undefined);
 

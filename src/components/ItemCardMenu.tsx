@@ -1,10 +1,12 @@
 import React from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from '../lib/snackbar';
 
-import { Archive, ArchiveRestore, EllipsisVertical, History, Pencil, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, EllipsisVertical, Heart, HeartOff, History, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 
-import { useArchiveItem, useDeleteItem, useGetProfile, useRestoreItem } from '../lib/useSupabase';
+import { ITEMS_QUERY_KEY, useArchiveItem, useDeleteItem, useGetProfile, useRestoreItem, useSaveItemOrder } from '../lib/useSupabase';
 import { ItemType, MemberItemType } from '../lib/useSupabase/types';
+import { setItemFlag } from '../lib/itemOrder';
 
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -50,6 +52,23 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 		}
 	};
 
+	// Loving/pinning moves the item to the top of its new section, which renumbers
+	// the user's whole order - read the full list at click time rather than
+	// subscribing every card's menu to the items query.
+	const queryClient = useQueryClient();
+	const saveItemOrder = useSaveItemOrder();
+	const canFlag = !item.archived && !item.deleted && !item.shopping_item;
+	const handleFlag = async (flag: 'loved' | 'pinned', value: boolean) => {
+		const allItems = queryClient.getQueryData<ItemType[]>(ITEMS_QUERY_KEY);
+		const update = allItems ? setItemFlag(allItems, item.id, flag, value) : null;
+		if (!update) return;
+
+		const action = `${value ? '' : 'Un'}${flag === 'loved' ? 'love' : 'pin'} Item`;
+		await saveItemOrder.mutateAsync({ ...update, analyticsAction: action.charAt(0).toUpperCase() + action.slice(1) }).catch((err) => {
+			enqueueSnackbar(`Unable to ${value ? '' : 'un'}${flag === 'loved' ? 'love' : 'pin'} item! ${err.message}`, { variant: 'error' });
+		});
+	};
+
 	const restoreItem = useRestoreItem();
 	const handleRestore = async (id: string) => {
 		await restoreItem.mutateAsync(id).catch((err) => {
@@ -75,6 +94,20 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 						<DropdownMenuItem onClick={onEdit}>
 							<Pencil />
 							Edit
+						</DropdownMenuItem>
+					)}
+
+					{canFlag && (
+						<DropdownMenuItem onClick={() => handleFlag('loved', !item.loved)}>
+							{item.loved ? <HeartOff /> : <Heart />}
+							{item.loved ? 'Unlove' : 'Love (Most Wanted)'}
+						</DropdownMenuItem>
+					)}
+
+					{canFlag && (
+						<DropdownMenuItem onClick={() => handleFlag('pinned', !item.pinned)}>
+							{item.pinned ? <PinOff /> : <Pin />}
+							{item.pinned ? 'Unpin' : 'Pin to top'}
 						</DropdownMenuItem>
 					)}
 

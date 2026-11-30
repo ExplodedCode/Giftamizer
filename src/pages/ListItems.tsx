@@ -9,6 +9,8 @@ import { Pin } from 'lucide-react';
 import ItemCreate from '../components/ItemCreate';
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
 import NotFound from '../components/NotFound';
+import SortableItemList, { useMoveItemHandler } from '../components/SortableItemList';
+import { sortItems } from '../lib/itemOrder';
 
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/page-header';
@@ -29,7 +31,15 @@ export default function ListItems() {
 		}
 	}, [isError, error, enqueueSnackbar]);
 
-	const pinned = lists?.find((l) => l.id === listID)?.pinned;
+	const list = lists?.find((l) => l.id === listID);
+	const pinned = list?.pinned;
+
+	const visibleItems = React.useMemo(
+		() => sortItems(items?.filter((i) => i.lists?.some((l) => l.list_id === listID) && !i.archived && !i.deleted) ?? []),
+		[items, listID]
+	);
+	const handleMove = useMoveItemHandler(visibleItems);
+	const defaultLists = React.useMemo(() => (list ? [list] : []), [list]);
 
 	return (
 		<>
@@ -39,10 +49,10 @@ export default function ListItems() {
 				</div>
 			) : (
 				<>
-					{lists?.find((l) => l.id === listID) ? (
+					{list ? (
 						<>
 							<PageHeader
-								crumbs={[{ label: 'Lists', to: '/lists' }, { label: lists?.find((l) => l.id === listID)?.name }]}
+								crumbs={[{ label: 'Lists', to: '/lists' }, { label: list.name }]}
 								actions={
 									<SimpleTooltip title={pinned ? 'Unpin' : 'Pin'}>
 										<button
@@ -64,24 +74,22 @@ export default function ListItems() {
 							/>
 
 							<div className='mx-auto max-w-5xl px-4 pt-4 pb-12'>
-								<div className='flex flex-col gap-3'>
-									{items
-										?.filter((i) => i.lists?.find((l) => l.list_id === listID))
-										?.filter((i) => !i.archived && !i.deleted)
-										.map((item, index) => (
-											<ItemCard index={index} key={item.id} item={item} editable />
-										))}
+								<SortableItemList
+									items={visibleItems}
+									onMove={handleMove}
+									renderItem={(item, index) => <ItemCard index={index} item={item} editable />}
+									renderOverlay={(item) => <ItemCard index={-1} item={item} editable overlay />}
+								/>
 
-									{items?.filter((i) => i.lists?.find((l) => l.list_id === listID)).length === 0 && (
-										<div className='mt-24 text-center'>
-											<p className='mb-1 text-xl font-medium'>This list does not have any items!</p>
-											<p className='text-muted-foreground'>Add some gift ideas to share with your friends and family!</p>
-										</div>
-									)}
-								</div>
+								{visibleItems.length === 0 && (
+									<div className='mt-24 text-center'>
+										<p className='mb-1 text-xl font-medium'>This list does not have any items!</p>
+										<p className='text-muted-foreground'>Add some gift ideas to share with your friends and family!</p>
+									</div>
+								)}
 							</div>
 
-							<ItemCreate defaultList={lists.find((l) => l.id === listID)!} />
+							<ItemCreate defaultLists={defaultLists} />
 						</>
 					) : (
 						<NotFound />

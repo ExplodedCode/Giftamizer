@@ -10,6 +10,7 @@ import { dataUrlToFile } from '../utils';
 import { useGetProfile } from './useProfile';
 import { CLAIMED_ITEMS_QUERY_KEY } from './useMember';
 import { getSignedUrl, getSignedUrls, collectItemImagePaths, resolveItemImages } from '../storageUrls';
+import { applyItemOrder, ItemOrderUpdate } from '../../itemOrder';
 
 const MAX_ITEM_IMAGES = 6;
 
@@ -136,6 +137,7 @@ export const useGetItems = () => {
 				)
 				.eq('user_id', user.id)
 				.is('shopping_item', null)
+				.order('sort_order', { ascending: true })
 				.order('position', { foreignTable: 'item_images' });
 			if (error) throw error;
 
@@ -334,14 +336,68 @@ export const useUpdateItems = () => {
 				} else {
 					queryClient.setQueryData(ITEMS_QUERY_KEY, (prevItems: ItemType[] | undefined) => {
 						if (prevItems) {
+							// Merged, not replaced: the mutation input doesn't carry fields the
+							// dialog doesn't edit (sort_order, pinned, loved, created_at...).
 							const updatedItems = prevItems.map((item) => {
-								return item.id === item_updated.id ? item_updated : item;
+								return item.id === item_updated.id ? { ...item, ...item_updated } : item;
 							});
 							return updatedItems;
 						}
 						return prevItems;
 					});
 				}
+			},
+		}
+	);
+};
+
+// Order saves run one at a time, in the order they were made, so two quick
+// drags can't reach the server out of order (React Query v4 has no mutation
+// scopes to serialize them).
+let itemOrderQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Saves the user's whole item order plus loved/pinned flags (see lib/itemOrder.ts).
+ * The cache is updated optimistically so a drop lands instantly; on error it's
+ * rolled back and re-fetched. Callers show the error.
+ */
+export const useSaveItemOrder = () => {
+	const queryClient = useQueryClient();
+	const { client } = useSupabase();
+
+	return useMutation(
+		async (update: ItemOrderUpdate & { analyticsAction?: string }): Promise<ItemOrderUpdate & { analyticsAction?: string }> => {
+			const run = itemOrderQueue.then(async () => {
+				const { error } = await client.rpc('save_item_order', {
+					_item_ids: update.ids,
+					_pinned_ids: update.pinned,
+					_loved_ids: update.loved,
+				});
+				if (error) throw error;
+			});
+			itemOrderQueue = run.catch(() => undefined);
+			await run;
+
+			return update;
+		},
+		{
+			onMutate: async (update) => {
+				await queryClient.cancelQueries(ITEMS_QUERY_KEY);
+				const previous = queryClient.getQueryData<ItemType[]>(ITEMS_QUERY_KEY);
+				queryClient.setQueryData(ITEMS_QUERY_KEY, (prevItems: ItemType[] | undefined) => (prevItems ? applyItemOrder(prevItems, update) : prevItems));
+				return { previous };
+			},
+			onError: (_err, _update, context) => {
+				if (context?.previous) queryClient.setQueryData(ITEMS_QUERY_KEY, context.previous);
+				// A later save may already have been applied on top of the snapshot; re-sync.
+				queryClient.invalidateQueries(ITEMS_QUERY_KEY);
+			},
+			onSuccess: (update) => {
+				// Google Analytics
+				ReactGA.event({
+					category: 'item',
+					action: update.analyticsAction ?? 'Reorder Items',
+				});
 			},
 		}
 	);
