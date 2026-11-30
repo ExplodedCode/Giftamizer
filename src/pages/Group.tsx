@@ -1,11 +1,22 @@
 import React from 'react';
 
 import { useParams, useNavigate, NavigateFunction, useLocation } from 'react-router-dom';
-import { groupTourProgress, useActiveTourLeg, useGetGroupMembers, useGetGroups, useGetLists, useGetProfile, useGetTour, useSetGroupPin, useUpdateTour } from '../lib/useSupabase';
+import {
+	groupTourProgress,
+	useActiveTourLeg,
+	useGetGroupMembers,
+	useGetGroups,
+	useGetLists,
+	useGetProfile,
+	useGetTour,
+	useSetGroupPin,
+	useSupabase,
+	useUpdateTour,
+} from '../lib/useSupabase';
 import { UseMutationResult } from '@tanstack/react-query';
-import { Member, TourSteps } from '../lib/useSupabase/types';
+import { Member, ProfileType, TourSteps } from '../lib/useSupabase/types';
 
-import { Baby, Pin } from 'lucide-react';
+import { Baby, Eye, Pin } from 'lucide-react';
 
 import GroupSettingsDialog from '../components/GroupSettingsDialog';
 import NotFound from '../components/NotFound';
@@ -19,15 +30,61 @@ import { PageHeader } from '../components/ui/page-header';
 import { Spinner } from '../components/ui/spinner';
 import { SimpleTooltip } from '../components/ui/tooltip';
 
+const memberCardClassName =
+	'group block w-full animate-in cursor-pointer overflow-hidden rounded-xl border border-border bg-card text-left shadow-xs transition-all outline-none fade-in zoom-in-95 fill-mode-backwards hover:shadow-md hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring';
+
+/** Marks a card that opens an editable preview of your own items, as this group sees them. */
+function PreviewBadge({ label }: { label: string }) {
+	return (
+		<span className='absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white'>
+			<Eye className='size-3.5' />
+			{label}
+		</span>
+	);
+}
+
+interface RenderSelfCardProps {
+	profile: ProfileType | undefined;
+	userId: string;
+	navigate: NavigateFunction;
+}
+/** You aren't one of the group's members (useGetGroupMembers leaves you out); this card previews what they see of you. */
+function RenderSelfCard({ profile, userId, navigate }: RenderSelfCardProps) {
+	const { group: groupID } = useParams();
+	const name = profile ? `${profile.first_name} ${profile.last_name}` : 'You';
+
+	return (
+		<div className='w-full sm:w-[250px]'>
+			<button type='button' aria-label='Preview what this group sees of your items' onClick={() => navigate(`/groups/${groupID}/${userId}`)} className={memberCardClassName}>
+				<div className='relative flex h-[250px] w-full items-center justify-center overflow-hidden bg-primary'>
+					{profile?.image ? (
+						<img src={profile.image} alt={name} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
+					) : (
+						<span className='text-[150px] leading-none font-medium text-primary-foreground'>{Array.from(String((profile?.first_name ?? '') + (profile?.last_name ?? '')).toUpperCase())[0] ?? '?'}</span>
+					)}
+					<PreviewBadge label='Preview' />
+				</div>
+
+				<div className='flex items-center justify-between gap-2 p-4'>
+					<p className='truncate text-lg font-semibold'>You</p>
+					<Eye className='size-5 shrink-0 text-muted-foreground' />
+				</div>
+			</button>
+		</div>
+	);
+}
+
 interface RenderMemberProps {
 	index: number;
 	member: Member;
+	/** One of your own child lists: opens an editable preview instead of a member's items. */
+	mine?: boolean;
 	navigate: NavigateFunction;
 
 	tour: TourSteps | undefined;
 	updateTour: UseMutationResult<TourSteps, unknown, TourSteps, unknown>;
 }
-function RenderMember({ index, member, navigate, tour, updateTour }: RenderMemberProps) {
+function RenderMember({ index, member, mine, navigate, tour, updateTour }: RenderMemberProps) {
 	const { group: groupID } = useParams();
 
 	return (
@@ -43,15 +100,16 @@ function RenderMember({ index, member, navigate, tour, updateTour }: RenderMembe
 						});
 					}
 				}}
-				className='group block w-full animate-in cursor-pointer overflow-hidden rounded-xl border border-border bg-card text-left shadow-xs transition-all outline-none fade-in zoom-in-95 fill-mode-backwards hover:shadow-md hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring'
+				className={memberCardClassName}
 				style={{ animationDelay: `${index * 25}ms` }}
 			>
-				<div className='flex h-[250px] w-full items-center justify-center overflow-hidden bg-primary'>
+				<div className='relative flex h-[250px] w-full items-center justify-center overflow-hidden bg-primary'>
 					{member.profile.image ? (
 						<img src={member.profile.image} alt={`${member.profile.first_name} ${member.profile.last_name}`} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
 					) : (
 						<span className='text-[150px] leading-none font-medium text-primary-foreground'>{Array.from(String(member.profile.first_name + member.profile.last_name).toUpperCase())[0]}</span>
 					)}
+					{mine && <PreviewBadge label='Your list' />}
 				</div>
 
 				<div className='flex items-center justify-between gap-2 p-4'>
@@ -71,6 +129,7 @@ export default function Group() {
 	const location = useLocation();
 	const { group: groupID, user: userID } = useParams();
 
+	const { user } = useSupabase();
 	const { data: profile } = useGetProfile();
 	const { data: lists } = useGetLists();
 	const { data: groups, isLoading: groupsLoading } = useGetGroups();
@@ -139,8 +198,18 @@ export default function Group() {
 								{visibleMembers.length > 1 && <SecretSanta group={groups?.find((g) => g.id === groupID)!} members={visibleMembers} />}
 
 								<div className='flex flex-wrap justify-center gap-4'>
+									<RenderSelfCard profile={profile} userId={user.id} navigate={navigate} />
+
 									{visibleMembers.map((member, index) => (
-										<RenderMember key={member.user_id} index={index} member={member} navigate={navigate} tour={tour} updateTour={updateTour} />
+										<RenderMember
+											key={member.user_id}
+											index={index}
+											member={member}
+											mine={!!member.child_list && member.user_id.startsWith(`${user.id}_`)}
+											navigate={navigate}
+											tour={tour}
+											updateTour={updateTour}
+										/>
 									))}
 								</div>
 

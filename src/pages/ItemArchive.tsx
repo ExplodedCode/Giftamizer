@@ -2,6 +2,7 @@ import React from 'react';
 import { useSnackbar } from '../lib/snackbar';
 
 import { useGetItems } from '../lib/useSupabase';
+import { sortItems } from '../lib/itemOrder';
 
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
 
@@ -20,8 +21,7 @@ export default function ItemArchive() {
 		<>
 			<div className='mx-auto max-w-5xl px-4 pt-4 pb-12'>
 				<div className='flex flex-col gap-3'>
-					{items
-						?.filter((i) => i.archived)
+					{sortItems(items?.filter((i) => i.archived) ?? [])
 						.map((item, index) => (
 							<ItemCard index={index} key={item.id} item={item} editable />
 						))}

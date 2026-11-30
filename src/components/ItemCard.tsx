@@ -1,9 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { Baby, ChevronLeft, ChevronRight, ClipboardList, ExternalLink, Gift, Images, X } from 'lucide-react';
+import { Baby, ChevronLeft, ChevronRight, ClipboardList, EllipsisVertical, ExternalLink, Gift, Heart, Images, Pin, X } from 'lucide-react';
 
 import ItemCardMenu from './ItemCardMenu';
+import { NO_DRAG_ATTR } from './SortableItemList';
 import ItemStatus from './ItemStatus';
 import ItemUpdate from '../components/ItemUpdate';
 
@@ -23,8 +24,12 @@ export type ItemCardProps = {
 	index: number;
 	item: ItemType | MemberItemType;
 	editable?: boolean;
+	/** Show the claim status even on an editable card (the owner's own child-list preview). */
+	showStatus?: boolean;
+	/** Inert copy of the card that follows the pointer while it's being dragged. */
+	overlay?: boolean;
 };
-export default function ItemCard({ index, item, editable }: ItemCardProps) {
+export default function ItemCard({ index, item, editable, showStatus, overlay }: ItemCardProps) {
 	const { data: profile } = useGetProfile();
 
 	const navigate = useNavigate();
@@ -40,7 +45,7 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 
 	// Archived and trashed items keep their menu (Unarchive/Restore) but are not click-to-edit,
 	// matching the menu's own Edit guard.
-	const canEdit = !!editable && !item.archived && !item.deleted;
+	const canEdit = !!editable && !overlay && !item.archived && !item.deleted;
 	const handleEdit = () => {
 		setItemEdit(item);
 		navigate('#item-edit'); // open dialog
@@ -52,7 +57,7 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 	const ownerName = ownerList?.child_list ? ownerList.name : ownerProfile ? `${ownerProfile.first_name} ${ownerProfile.last_name}` : undefined;
 	const ownerImage = (ownerList?.child_list ? ownerList.image : ownerProfile?.image) ?? '/defaultAvatar.png';
 
-	const showClaim = !editable || !!item.shopping_item;
+	const showClaim = showStatus ?? (!editable || !!item.shopping_item);
 	const showChips = !!profile?.enable_lists && (item.lists?.length ?? 0) > 0;
 	const showActions = showClaim || (item.links?.length ?? 0) > 0;
 
@@ -69,6 +74,7 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 			href={StandardizeURL(link)}
 			target='_blank'
 			rel='noreferrer'
+			draggable={false}
 			className='inline-flex h-8 max-w-48 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 		>
 			<ExternalLink className='size-3.5 shrink-0 text-muted-foreground' />
@@ -78,7 +84,10 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 
 	return (
 		<>
-			<Card className={cn('overflow-hidden transition-shadow', canEdit && 'hover:shadow-md')}>
+			<Card
+				inert={overlay || undefined}
+				className={cn('overflow-hidden transition-shadow', canEdit && 'hover:shadow-md', overlay && 'pointer-events-none scale-[1.02] shadow-2xl ring-2 ring-primary/40')}
+			>
 				<div className='relative flex gap-3 p-3 sm:gap-4 sm:p-4'>
 					{/* Full-row edit target. A sibling overlay rather than a wrapper: a <button> may not contain
 					    the image button, chips, links or menu below it, and this way no descendant needs
@@ -104,7 +113,7 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 							}}
 							className='relative z-10 size-24 shrink-0 cursor-zoom-in self-start overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:size-30'
 						>
-							<img alt={item.name} src={images[0].url} loading='lazy' decoding='async' className='size-full object-cover' />
+							<img alt={item.name} src={images[0].url} loading='lazy' decoding='async' draggable={false} className='size-full object-cover' />
 
 							{images.length > 1 && (
 								<span className='absolute right-1 bottom-1 flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white'>
@@ -129,7 +138,28 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 							</div>
 						)}
 
-						<p className='line-clamp-2 font-semibold sm:text-lg'>{item.name}</p>
+						<div className='flex items-start gap-2'>
+							<p className='line-clamp-2 min-w-0 font-semibold sm:text-lg'>{item.name}</p>
+
+							{(item.loved || item.pinned) && (
+								<div className='relative z-10 flex shrink-0 items-center gap-1 pt-0.5 sm:pt-1'>
+									{item.loved && (
+										<SimpleTooltip title='Most Wanted'>
+											<span role='img' aria-label='Most Wanted' className='flex'>
+												<Heart className='size-4 fill-current text-festive sm:size-5' />
+											</span>
+										</SimpleTooltip>
+									)}
+									{item.pinned && (
+										<SimpleTooltip title='Pinned'>
+											<span role='img' aria-label='Pinned' className='flex'>
+												<Pin className='size-4 fill-current text-primary sm:size-5' />
+											</span>
+										</SimpleTooltip>
+									)}
+								</div>
+							)}
+						</div>
 						{item.description && (
 							<p className='line-clamp-2 text-sm text-muted-foreground' title={item.description}>
 								{item.description}
@@ -174,8 +204,14 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 					</div>
 
 					{editable && (
-						<div className='relative z-10 shrink-0 self-start'>
-							<ItemCardMenu item={item} onEdit={handleEdit} />
+						<div {...{ [NO_DRAG_ATTR]: '' }} className='relative z-10 shrink-0 self-start'>
+							{overlay ? (
+								<span aria-hidden className='flex size-9 items-center justify-center text-muted-foreground'>
+									<EllipsisVertical className='size-5' />
+								</span>
+							) : (
+								<ItemCardMenu item={item} onEdit={handleEdit} />
+							)}
 						</div>
 					)}
 				</div>
@@ -186,46 +222,48 @@ export default function ItemCard({ index, item, editable }: ItemCardProps) {
 			</Card>
 
 			{/* Image lightbox */}
-			<Dialog
-				open={galleryOpen}
-				onOpenChange={(open) => {
-					if (!open) setGalleryOpen(false);
-				}}
-			>
-				<DialogContent size='lg' hideCloseButton className='overflow-hidden p-0'>
-					<div className='relative'>
-						<SimpleTooltip title='Click to hide image' side='top'>
-							<img src={images[galleryIndex]?.url ?? ''} alt={item.name} className='w-full cursor-zoom-out' onClick={() => setGalleryOpen(false)} />
-						</SimpleTooltip>
+			{!overlay && (
+				<Dialog
+					open={galleryOpen}
+					onOpenChange={(open) => {
+						if (!open) setGalleryOpen(false);
+					}}
+				>
+					<DialogContent size='lg' hideCloseButton className='overflow-hidden p-0'>
+						<div className='relative'>
+							<SimpleTooltip title='Click to hide image' side='top'>
+								<img src={images[galleryIndex]?.url ?? ''} alt={item.name} className='w-full cursor-zoom-out' onClick={() => setGalleryOpen(false)} />
+							</SimpleTooltip>
+	
+							{images.length > 1 && (
+								<>
+									<button
+										type='button'
+										aria-label='Previous image'
+										onClick={() => setGalleryIndex((i) => (i - 1 + images.length) % images.length)}
+										className='absolute top-1/2 left-2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1.5 text-white transition-colors hover:bg-black/70'
+									>
+										<ChevronLeft className='size-5' />
+									</button>
+									<button
+										type='button'
+										aria-label='Next image'
+										onClick={() => setGalleryIndex((i) => (i + 1) % images.length)}
+										className='absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1.5 text-white transition-colors hover:bg-black/70'
+									>
+										<ChevronRight className='size-5' />
+									</button>
+									<span className='absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white'>
+										{galleryIndex + 1} / {images.length}
+									</span>
+								</>
+							)}
+						</div>
+					</DialogContent>
+				</Dialog>
+			)}
 
-						{images.length > 1 && (
-							<>
-								<button
-									type='button'
-									aria-label='Previous image'
-									onClick={() => setGalleryIndex((i) => (i - 1 + images.length) % images.length)}
-									className='absolute top-1/2 left-2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1.5 text-white transition-colors hover:bg-black/70'
-								>
-									<ChevronLeft className='size-5' />
-								</button>
-								<button
-									type='button'
-									aria-label='Next image'
-									onClick={() => setGalleryIndex((i) => (i + 1) % images.length)}
-									className='absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1.5 text-white transition-colors hover:bg-black/70'
-								>
-									<ChevronRight className='size-5' />
-								</button>
-								<span className='absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white'>
-									{galleryIndex + 1} / {images.length}
-								</span>
-							</>
-						)}
-					</div>
-				</DialogContent>
-			</Dialog>
-
-			{itemEdit && (
+			{itemEdit && !overlay && (
 				<ItemUpdate
 					item={itemEdit}
 					onClose={() => {

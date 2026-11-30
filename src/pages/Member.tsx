@@ -9,6 +9,8 @@ import NotFound from '../components/NotFound';
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
 import { ItemStatuses, MemberItemType } from '../lib/useSupabase/types';
 import TourTooltip, { TourContent } from '../components/TourTooltip';
+import { sortItems } from '../lib/itemOrder';
+import GroupPreview from './GroupPreview';
 
 import { cn, useMediaQuery } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -16,7 +18,20 @@ import { PageHeader } from '../components/ui/page-header';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { LabeledSwitch } from '../components/ui/switch';
 
+/**
+ * /groups/:group/:user. Your own entry (and your own child lists) open an
+ * editable preview of what the group sees; anyone else's open their items.
+ * Two components, keyed by the param, so navigating between them remounts
+ * instead of changing which hooks run.
+ */
 export default function Member() {
+	const { user: userID } = useParams();
+	const { user } = useSupabase();
+
+	return userID?.split('_')[0] === user.id ? <GroupPreview key={userID} /> : <MemberItems key={userID} />;
+}
+
+function MemberItems() {
 	const location = useLocation();
 	const { group: groupID, user: userID } = useParams();
 
@@ -98,9 +113,7 @@ export default function Member() {
 								</div>
 
 								<div className='flex flex-col gap-3 pb-12'>
-									{items
-										?.filter((i) => !i.archived && !i.deleted)
-										?.filter(filterItems)
+									{sortItems(items?.filter((i) => !i.archived && !i.deleted)?.filter(filterItems) ?? [])
 										.map((item, index) => (
 											<ItemCard index={index} key={item.id} item={item} />
 										))}
