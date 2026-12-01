@@ -169,6 +169,7 @@ export interface ListType {
 	name: string;
 	child_list: boolean;
 	pinned?: boolean;
+	sort_order?: number;
 	image?: string;
 	bio?: string;
 
@@ -236,6 +237,8 @@ export interface MyMembership {
 	owner: boolean;
 	invite: boolean;
 	pinned: boolean;
+	/** This member's own position for the group (Groups page, sidebar). */
+	sort_order?: number;
 	created_at?: Date;
 }
 

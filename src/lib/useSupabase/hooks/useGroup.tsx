@@ -56,6 +56,10 @@ export const useGetGroups = () => {
 				.order('name', { ascending: true });
 			if (error) throw error;
 
+			// The order lives on the member's own group_members row, which PostgREST
+			// can't order a one-to-many embed by, so sort here (name breaks ties).
+			data.sort((a: any, b: any) => (a.my_membership[0]?.sort_order ?? 0) - (b.my_membership[0]?.sort_order ?? 0));
+
 			const signedUrls = await getSignedUrls(
 				client,
 				'groups',
@@ -150,7 +154,7 @@ export const useCreateGroup = () => {
 					user_id: user.id,
 					group_id: newGroup.id,
 					owner: true,
-					pinned: false,
+					pinned: true, // the column default; the trigger also puts it at the bottom
 					invite: false,
 				},
 			];
@@ -165,7 +169,8 @@ export const useCreateGroup = () => {
 					action: 'Create Group',
 				});
 
-				queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) => (prevGroups ? [group, ...prevGroups] : [group]));
+				// New groups go to the bottom of the member's order (see 0021-list-group-order.sql).
+				queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) => (prevGroups ? [...prevGroups, group] : [group]));
 			},
 		}
 	);
@@ -977,4 +982,57 @@ export const useDeleteGroup = () => {
 
 const sortMembers = (members: Member[]) => {
 	return members.sort((a, b) => (`${a.profile.first_name} ${a.profile.last_name}` > `${b.profile.first_name} ${b.profile.last_name}` ? 1 : -1));
+};
+
+let groupOrderQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Saves the user's own group order: `ids` in display order (position 1 is
+ * the top). Each member orders groups for themself. Updated optimistically,
+ * and saves run one at a time so two quick drags can't land out of order.
+ */
+export const useSaveGroupOrder = () => {
+	const queryClient = useQueryClient();
+	const { client } = useSupabase();
+
+	return useMutation(
+		async (ids: string[]): Promise<string[]> => {
+			const run = groupOrderQueue.then(async () => {
+				const { error } = await client.rpc('save_group_order', { _group_ids: ids });
+				if (error) throw error;
+			});
+			groupOrderQueue = run.catch(() => undefined);
+			await run;
+
+			return ids;
+		},
+		{
+			onMutate: async (ids) => {
+				await queryClient.cancelQueries(GROUPS_QUERY_KEY);
+				const previous = queryClient.getQueryData<GroupType[]>(GROUPS_QUERY_KEY);
+				queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) => {
+					if (!prevGroups) return prevGroups;
+					const position = new Map(ids.map((id, index) => [id, index + 1]));
+					return prevGroups
+						.map((group) =>
+							position.has(group.id) ? { ...group, my_membership: [{ ...group.my_membership[0], sort_order: position.get(group.id) }] } : group
+						)
+						.sort((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity));
+				});
+				return { previous };
+			},
+			onError: (_err, _ids, context) => {
+				if (context?.previous) queryClient.setQueryData(GROUPS_QUERY_KEY, context.previous);
+				// A later save may already have been applied on top of the snapshot; re-sync.
+				queryClient.invalidateQueries(GROUPS_QUERY_KEY);
+			},
+			onSuccess: () => {
+				// Google Analytics
+				ReactGA.event({
+					category: 'group',
+					action: 'Reorder Groups',
+				});
+			},
+		}
+	);
 };

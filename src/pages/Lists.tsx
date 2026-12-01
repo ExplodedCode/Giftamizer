@@ -2,20 +2,20 @@ import React, { useEffect } from 'react';
 
 import { useNavigate } from 'react-router-dom';
 
-import { useDeleteList, useGetLists, DEFAULT_LIST_ID } from '../lib/useSupabase/hooks';
+import { useDeleteList, useGetLists, useSaveListOrder, DEFAULT_LIST_ID } from '../lib/useSupabase/hooks';
 import { ListType } from '../lib/useSupabase/types';
 
 import { useSnackbar } from '../lib/snackbar';
-import { TransitionGroup } from 'react-transition-group';
+import { cn } from '../lib/utils';
 import { Baby, ClipboardList, EllipsisVertical, Pencil, Share2, Trash2, TriangleAlert } from 'lucide-react';
 
 import ListCreate from '../components/ListCreate';
 import ListUpdate from '../components/ListUpdate';
+import SortableList, { DRAG_OVERLAY_CLASS, moveInOrder, noDragProps } from '../components/SortableList';
 import { Tip } from '../components/onboarding/Tip';
 
 import { Button } from '../components/ui/button';
 import { Chip } from '../components/ui/chip';
-import { Collapse } from '../components/ui/collapse';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { PageHeader } from '../components/ui/page-header';
@@ -25,8 +25,10 @@ import { UserAvatar } from '../components/ui/avatar';
 interface RenderListItemProps {
 	list: ListType;
 	handleListEdit?: (list: ListType) => void;
+	/** The inert copy that follows the pointer while dragging. */
+	overlay?: boolean;
 }
-function RenderListItem({ list, handleListEdit }: RenderListItemProps) {
+function RenderListItem({ list, handleListEdit, overlay }: RenderListItemProps) {
 	const { enqueueSnackbar } = useSnackbar();
 	const navigate = useNavigate();
 
@@ -46,7 +48,10 @@ function RenderListItem({ list, handleListEdit }: RenderListItemProps) {
 	};
 
 	return (
-		<div className='group flex items-center gap-1 rounded-xl border border-border bg-card p-2 shadow-xs transition-shadow hover:shadow-sm'>
+		<div
+			{...(overlay ? { inert: true } : {})}
+			className={cn('group flex items-center gap-1 rounded-xl border border-border bg-card p-2 shadow-xs transition-shadow hover:shadow-sm', overlay && DRAG_OVERLAY_CLASS)}
+		>
 			<button type='button' onClick={() => navigate(`/lists/${list.id}`)} className='flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50'>
 				<UserAvatar
 					src={list.image}
@@ -78,7 +83,7 @@ function RenderListItem({ list, handleListEdit }: RenderListItemProps) {
 			</button>
 
 			{list.groups.length === 0 && handleListEdit && (
-				<Button variant='outline' size='sm' className='shrink-0' onClick={() => handleListEdit(list)}>
+				<Button {...noDragProps} variant='outline' size='sm' className='shrink-0' onClick={() => handleListEdit(list)}>
 					<Share2 />
 					Share
 				</Button>
@@ -87,6 +92,7 @@ function RenderListItem({ list, handleListEdit }: RenderListItemProps) {
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<button
+						{...noDragProps}
 						type='button'
 						aria-label='list menu'
 						className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
@@ -117,6 +123,7 @@ function RenderListItem({ list, handleListEdit }: RenderListItemProps) {
 				</DropdownMenuContent>
 			</DropdownMenu>
 
+			{!overlay && (
 			<ConfirmDialog
 				open={confirmDeleteOpen}
 				onOpenChange={setConfirmDeleteOpen}
@@ -127,9 +134,13 @@ function RenderListItem({ list, handleListEdit }: RenderListItemProps) {
 				loading={deleteList.isLoading}
 				onConfirm={() => handleDelete(list.id)}
 			/>
+			)}
 		</div>
 	);
 }
+
+const getListId = (list: ListType) => list.id;
+const getListName = (list: ListType) => list.name;
 
 export default function Lists() {
 	const { enqueueSnackbar } = useSnackbar();
@@ -137,6 +148,16 @@ export default function Lists() {
 
 	const { data: lists, isLoading, isError, error } = useGetLists();
 	const [listEdit, setListEdit] = React.useState<ListType | null>(null);
+
+	const saveListOrder = useSaveListOrder();
+	const handleMove = (activeId: string, overId: string) => {
+		const ids = lists?.map((l) => l.id) ?? [];
+		const order = moveInOrder(ids, ids, activeId, overId);
+		if (!order) return;
+		saveListOrder.mutateAsync(order).catch((err) => {
+			enqueueSnackbar(`Unable to save the new order! ${err.message}`, { variant: 'error' });
+		});
+	};
 
 	useEffect(() => {
 		if (isError) {
@@ -159,20 +180,25 @@ export default function Lists() {
 
 				{lists && (
 					<>
-						<TransitionGroup component={null}>
-							{[...lists.filter((l) => l.id === DEFAULT_LIST_ID)!, ...lists.filter((l) => l.id !== DEFAULT_LIST_ID)!]?.map((list) => (
-								<Collapse key={list.id} className='[&>*]:mb-2'>
-									<RenderListItem
-										list={list}
-										handleListEdit={(l) => {
-											setListEdit(l);
-											navigate('#list-edit'); // open dialog
-										}}
-									/>
-								</Collapse>
-							))}
-						</TransitionGroup>
+						<SortableList
+							items={lists}
+							getId={getListId}
+							getLabel={getListName}
+							onMove={handleMove}
+							className='flex flex-col gap-2'
+							renderItem={(list) => (
+								<RenderListItem
+									list={list}
+									handleListEdit={(l) => {
+										setListEdit(l);
+										navigate('#list-edit'); // open dialog
+									}}
+								/>
+							)}
+							renderOverlay={(list) => <RenderListItem list={list} overlay />}
+						/>
 
+						{lists.length > 1 && <p className='mt-3 text-center text-xs text-muted-foreground'>Press and hold a list to move it.</p>}
 					</>
 				)}
 
