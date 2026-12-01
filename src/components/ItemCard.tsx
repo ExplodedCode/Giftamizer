@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Baby, ChevronLeft, ChevronRight, ClipboardList, EllipsisVertical, ExternalLink, Gift, Heart, Images, X } from 'lucide-react';
 
 import ItemCardMenu from './ItemCardMenu';
-import { NO_DRAG_ATTR } from './SortableItemList';
+import { NO_DRAG_ATTR } from './SortableList';
 import ItemStatus from './ItemStatus';
 import ItemUpdate from '../components/ItemUpdate';
 
