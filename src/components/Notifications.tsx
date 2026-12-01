@@ -40,6 +40,11 @@ function renderItem({ notification, invitesDialogRef, dismissNotification, handl
 						navigate('/groups/' + notification.action!.split('_')[1]);
 					}
 
+					// "Your data is ready" / "We couldn't prepare your data" (export edge function)
+					if (notification.action === 'openDataExport') {
+						navigate('/account#privacy');
+					}
+
 					dismissNotification(notification.id);
 					handleClose();
 				}}
