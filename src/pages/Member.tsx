@@ -1,19 +1,19 @@
 import React from 'react';
 
-import { useParams, useLocation } from 'react-router-dom';
-import { useSupabase, useGetGroupMembers, useGetGroups, useGetMemberItems, groupTourProgress, useActiveTourLeg, useGetTour, useUpdateTour } from '../lib/useSupabase';
+import { useParams } from 'react-router-dom';
+import { useSupabase, useGetGroupMembers, useGetGroups, useGetMemberItems } from '../lib/useSupabase';
 
-import { Filter } from 'lucide-react';
+import { ArrowRight, Filter } from 'lucide-react';
 
 import NotFound from '../components/NotFound';
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
+import { DemoStatusButton } from '../components/ItemStatus';
+import { Tip } from '../components/onboarding/Tip';
 import { ItemStatuses, MemberItemType } from '../lib/useSupabase/types';
-import TourTooltip, { TourContent } from '../components/TourTooltip';
 import { sortItems } from '../lib/itemOrder';
 import GroupPreview from './GroupPreview';
 
-import { cn, useMediaQuery } from '../lib/utils';
-import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/page-header';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { LabeledSwitch } from '../components/ui/switch';
@@ -32,7 +32,6 @@ export default function Member() {
 }
 
 function MemberItems() {
-	const location = useLocation();
 	const { group: groupID, user: userID } = useParams();
 
 	const { user } = useSupabase();
@@ -56,13 +55,6 @@ function MemberItems() {
 
 		return show;
 	};
-
-	//
-	// User tour
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const activeTourLeg = useActiveTourLeg();
-	const isMobile = useMediaQuery('(max-width: 599.95px)');
 
 	const filterActive = !showUnavailableItems && items?.filter((i) => !i.archived && !i.deleted)?.filter(filterItems).length !== items?.length && items?.length !== 0;
 
@@ -88,7 +80,7 @@ function MemberItems() {
 										<PopoverTrigger asChild>
 											<button
 												type='button'
-												{...({ 'tour-element': 'group_member_item_filter' } as object)}
+												aria-label='Filter items'
 												className='relative flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 											>
 												<Filter className={cn('size-5', filterActive && 'text-primary')} />
@@ -113,6 +105,29 @@ function MemberItems() {
 								</div>
 
 								<div className='flex flex-col gap-3 pb-12'>
+									{items && items.length > 0 && (
+										<Tip id='tip_claim' title='Tap a gift’s status to claim it'>
+											<div className='flex flex-wrap items-center gap-1 sm:gap-1.5'>
+												<DemoStatusButton variant='available' size='sm'>
+													Available
+												</DemoStatusButton>
+												<ArrowRight className='size-3 shrink-0' />
+												<DemoStatusButton variant='planned' size='sm'>
+													Planned
+												</DemoStatusButton>
+												<ArrowRight className='size-3 shrink-0' />
+												<DemoStatusButton variant='purchased' size='sm'>
+													Purchased
+												</DemoStatusButton>
+											</div>
+											<p>
+												Others in the group see it’s taken, so nobody doubles up.
+												{!list_id && ` ${members?.find((m) => m.user_id === userID)?.profile.first_name ?? 'They'} never sees who claimed what.`}
+											</p>
+											<p>Gifts someone else already claimed are hidden. Use the filter at the top to show them.</p>
+										</Tip>
+									)}
+
 									{sortItems(items?.filter((i) => !i.archived && !i.deleted)?.filter(filterItems) ?? [])
 										.map((item, index) => (
 											<ItemCard index={index} key={item.id} item={item} />
@@ -124,41 +139,7 @@ function MemberItems() {
 										</div>
 									)}
 								</div>
-
 							</div>
-
-							{!groupsLoading && !membersLoading && !memberLoading && !showUnavailableItems && items?.length !== 0 && tour && activeTourLeg === 'group' && (
-								<>
-									<TourTooltip
-										open={groupTourProgress(tour, isMobile) === 'group_member_item_filter' && location.hash === ''}
-										anchorEl={document.querySelector('[tour-element="group_member_item_filter"]')}
-										placement='bottom'
-										content={
-											<TourContent title='Item Filter'>
-												<p>Items already claimed by someone else are hidden. Turn on "Show Claimed Items" here if you want to see them anyway.</p>
-												<div className='mt-1 flex justify-end'>
-													<Button
-														variant='secondary'
-														size='sm'
-														onClick={() => {
-															if (!tour?.group_member_item_filter) {
-																updateTour.mutateAsync({
-																	group_member_item_filter: true,
-																});
-															}
-														}}
-														loading={updateTour.isLoading}
-													>
-														Got it
-													</Button>
-												</div>
-											</TourContent>
-										}
-										mask
-										allowClick
-									/>
-								</>
-							)}
 						</>
 					) : (
 						<NotFound />

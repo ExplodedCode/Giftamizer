@@ -9,6 +9,7 @@ import { Trash2 } from 'lucide-react';
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
+import { EmptyState } from '../components/ui/empty-state';
 
 export default function ItemsTrash() {
 	const { enqueueSnackbar } = useSnackbar();
@@ -40,8 +41,9 @@ export default function ItemsTrash() {
 	return (
 		<>
 			<div className='mx-auto max-w-5xl px-4 pt-4 pb-12'>
-				{deletedItems?.length !== 0 && (
-					<div className='mb-6 flex justify-center'>
+				{deletedItems && deletedItems.length !== 0 && (
+					<div className='mb-6 flex flex-col items-center gap-3'>
+						<p className='text-center text-sm text-muted-foreground'>Deleted items wait here until you empty the Trash. Choose Restore from an item’s menu to put it back.</p>
 						<Button
 							variant='outline'
 							className='border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
@@ -60,9 +62,7 @@ export default function ItemsTrash() {
 					))}
 
 					{deletedItems?.length === 0 && (
-						<div className='mt-24 text-center'>
-							<p className='text-xl font-medium'>Trash is empty!</p>
-						</div>
+						<EmptyState icon={<Trash2 />} title='Trash is empty' description='Items you delete land here first, so anything deleted by mistake is easy to restore.' />
 					)}
 				</div>
 

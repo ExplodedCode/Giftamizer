@@ -262,52 +262,34 @@ export interface NotificationType {
 }
 
 /**
- * Guided-tour progress. Keys are written to `profiles.tour` (jsonb) as the user
- * advances, so keys are only ever added or retired - never renamed. Retired keys
- * left over in a profile are harmless; they are simply never read again.
+ * Onboarding state, stored in `profiles.tour` (jsonb). Keys are only ever added
+ * or retired, never renamed. Retired keys left over in a profile are harmless:
+ * nothing reads them again.
  *
- * Steps are listed in the order they are presented. See the `*TourProgress`
- * helpers in `hooks/useTour.tsx` for the sequencing.
+ * Retired (the old coachmark tour) - don't reuse these names:
+ * item_create_fab, item_image, item_url, item_custom_fields, item_list_assign,
+ * item_create_btn, group_invite_nav, group_invite_button, group_nav,
+ * group_create_fab, group_create_image, group_card, group_settings, group_pin,
+ * group_member_card, group_member_item_status, group_member_item_status_taken,
+ * group_member_item_filter, group_settings_add_people,
+ * group_settings_permissions, group_settings_secret_santa, list_tour_start,
+ * list_nav, list_intro, list_menu, list_group_assign, shopping_nav,
+ * shopping_filter, shopping_item.
  */
 export interface TourSteps {
-	item_create_fab?: boolean;
-	item_image?: boolean;
-	item_url?: boolean;
-	item_custom_fields?: boolean;
-	/** Only presented when the Lists feature is enabled. */
-	item_list_assign?: boolean;
-	item_create_btn?: boolean;
+	/** The welcome dialog was finished or skipped. Missing/false shows it. */
+	welcome?: boolean;
+	/** The Getting Started checklist was hidden (or finished and dismissed). */
+	checklist_hidden?: boolean;
 
-	group_invite_nav?: boolean;
-	group_invite_button?: boolean;
-
-	group_nav?: boolean;
-	group_create_fab?: boolean;
-	group_create_image?: boolean;
-	group_card?: boolean;
-	group_settings?: boolean;
-	/** Desktop only - there is no sidebar to pin to on mobile. */
-	group_pin?: boolean;
-	group_member_card?: boolean;
-	group_member_item_status?: boolean;
-	group_member_item_status_taken?: boolean;
-	group_member_item_filter?: boolean;
-
-	/** Group-settings leg - only reachable by opening the group's Manage dialog. */
-	group_settings_add_people?: boolean;
-	group_settings_permissions?: boolean;
-	group_settings_secret_santa?: boolean;
-
-	list_tour_start?: boolean;
-	list_nav?: boolean;
-	list_intro?: boolean;
-	list_menu?: boolean;
-	list_group_assign?: boolean;
-
-	shopping_nav?: boolean;
-	shopping_filter?: boolean;
-	shopping_item?: boolean;
+	/** Inline tips (components/onboarding/Tip) - true once dismissed. */
+	tip_item_link?: boolean;
+	tip_claim?: boolean;
+	tip_lists?: boolean;
+	tip_item_order?: boolean;
 }
+
+export type TipId = 'tip_item_link' | 'tip_claim' | 'tip_lists' | 'tip_item_order';
 
 //#region Feed
 

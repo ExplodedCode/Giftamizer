@@ -1,29 +1,16 @@
 import React from 'react';
 
-import { useParams, useNavigate, NavigateFunction, useLocation } from 'react-router-dom';
-import {
-	groupTourProgress,
-	useActiveTourLeg,
-	useGetGroupMembers,
-	useGetGroups,
-	useGetLists,
-	useGetProfile,
-	useGetTour,
-	useSetGroupPin,
-	useSupabase,
-	useUpdateTour,
-} from '../lib/useSupabase';
-import { UseMutationResult } from '@tanstack/react-query';
-import { Member, ProfileType, TourSteps } from '../lib/useSupabase/types';
+import { useParams, useNavigate, NavigateFunction, Link } from 'react-router-dom';
+import { useGetGroupMembers, useGetGroups, useGetLists, useGetProfile, useSetGroupPin, useSupabase } from '../lib/useSupabase';
+import { Member, ProfileType } from '../lib/useSupabase/types';
 
-import { Baby, Eye, Pin } from 'lucide-react';
+import { Baby, Eye, Pin, UserPlus } from 'lucide-react';
 
 import GroupSettingsDialog from '../components/GroupSettingsDialog';
 import NotFound from '../components/NotFound';
-import TourTooltip from '../components/TourTooltip';
 import SecretSanta from '../components/SecretSanta';
 
-import { cn, useMediaQuery } from '../lib/utils';
+import { cn } from '../lib/utils';
 import { Button } from '../components/ui/button';
 import { Collapse } from '../components/ui/collapse';
 import { PageHeader } from '../components/ui/page-header';
@@ -80,26 +67,15 @@ interface RenderMemberProps {
 	/** One of your own child lists: opens an editable preview instead of a member's items. */
 	mine?: boolean;
 	navigate: NavigateFunction;
-
-	tour: TourSteps | undefined;
-	updateTour: UseMutationResult<TourSteps, unknown, TourSteps, unknown>;
 }
-function RenderMember({ index, member, mine, navigate, tour, updateTour }: RenderMemberProps) {
+function RenderMember({ index, member, mine, navigate }: RenderMemberProps) {
 	const { group: groupID } = useParams();
 
 	return (
-		<div {...({ 'tour-element': index === 0 ? 'group_member_card' : undefined } as object)} className='w-full sm:w-[250px]'>
+		<div className='w-full sm:w-[250px]'>
 			<button
 				type='button'
-				onClick={() => {
-					navigate(`/groups/${groupID}/${member.user_id}`);
-
-					if (!tour?.group_member_card) {
-						updateTour.mutateAsync({
-							group_member_card: true,
-						});
-					}
-				}}
+				onClick={() => navigate(`/groups/${groupID}/${member.user_id}`)}
 				className={memberCardClassName}
 				style={{ animationDelay: `${index * 25}ms` }}
 			>
@@ -126,7 +102,6 @@ function RenderMember({ index, member, mine, navigate, tour, updateTour }: Rende
 
 export default function Group() {
 	const navigate = useNavigate();
-	const location = useLocation();
 	const { group: groupID, user: userID } = useParams();
 
 	const { user } = useSupabase();
@@ -136,21 +111,9 @@ export default function Group() {
 	const { data: members, isLoading: membersLoading } = useGetGroupMembers(groupID!);
 	const setGroupPin = useSetGroupPin();
 
-	//
-	// User tour
-	const [showTour, setShowTour] = React.useState<boolean>(false);
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const activeTourLeg = useActiveTourLeg();
-	const isMobile = useMediaQuery('(max-width: 899.95px)');
-
-	React.useEffect(() => {
-		setTimeout(() => {
-			setShowTour(true);
-		}, 500);
-	}, []);
-
-	const pinned = groups?.find((g) => g.id === groupID)?.my_membership[0].pinned;
+	const group = groups?.find((g) => g.id === groupID);
+	const pinned = group?.my_membership[0].pinned;
+	const owner = !!group?.my_membership[0].owner;
 
 	// Memoized so children (Secret Santa) get a stable array reference.
 	const visibleMembers = React.useMemo(() => members?.filter((m) => !m.invite) ?? [], [members]);
@@ -172,7 +135,6 @@ export default function Group() {
 										<SimpleTooltip title={pinned ? 'Unpin' : 'Pin'}>
 											<button
 												type='button'
-												{...({ 'tour-element': 'group_pin' } as object)}
 												onClick={() => {
 													setGroupPin.mutateAsync({ id: groupID!, pinned: !pinned });
 												}}
@@ -207,84 +169,27 @@ export default function Group() {
 											member={member}
 											mine={!!member.child_list && member.user_id.startsWith(`${user.id}_`)}
 											navigate={navigate}
-											tour={tour}
-											updateTour={updateTour}
 										/>
 									))}
 								</div>
 
 								{visibleMembers.length === 0 && (!groupsLoading || !membersLoading) && (
-									<p className='mt-24 text-center text-xl font-medium'>This group has no members, invite some friends and family!</p>
+									<div className='mx-auto mt-10 flex max-w-md flex-col items-center gap-3 text-center'>
+										<p className='text-xl font-semibold'>It’s just you so far</p>
+										<p className='text-sm text-muted-foreground'>
+											{owner
+												? 'Invite family and friends by email, or share an invite link. Once they join, you’ll see their wish lists here.'
+												: 'Once the group’s owner invites people, you’ll see their wish lists here.'}
+										</p>
+										{owner && (
+											<Button className='mt-1' onClick={() => navigate('#group-settings')}>
+												<UserPlus />
+												Invite people
+											</Button>
+										)}
+									</div>
 								)}
 							</div>
-
-							{groups && showTour && tour && activeTourLeg === 'group' && (
-								<>
-									<TourTooltip
-										open={groupTourProgress(tour, isMobile) === 'group_settings' && location.hash === ''}
-										anchorEl={document.querySelector('[tour-element="group_settings"]')}
-										placement='bottom-end'
-										content={
-											<div>
-												<p>
-													{groups?.find((g) => g.id === groupID)?.my_membership[0].owner
-														? 'Invite people, set who can manage the group, and start a Secret Santa in here.'
-														: 'Group details and your membership live in here.'}
-												</p>
-												<div className='mt-1 flex justify-end'>
-													<Button
-														variant='secondary'
-														size='sm'
-														onClick={() => {
-															updateTour.mutateAsync({
-																group_settings: true,
-															});
-														}}
-														loading={updateTour.isLoading}
-													>
-														Next
-													</Button>
-												</div>
-											</div>
-										}
-										allowClick
-									/>
-									<TourTooltip
-										open={groupTourProgress(tour, isMobile) === 'group_pin' && !isMobile && location.hash === ''}
-										anchorEl={document.querySelector('[tour-element="group_pin"]')}
-										placement='bottom-end'
-										content={
-											<div>
-												<p>Pin this group to the sidebar so it's one click away.</p>
-												<div className='mt-1 flex justify-end'>
-													<Button
-														variant='secondary'
-														size='sm'
-														onClick={() => {
-															updateTour.mutateAsync({
-																group_pin: true,
-															});
-														}}
-														loading={updateTour.isLoading}
-													>
-														Next
-													</Button>
-												</div>
-											</div>
-										}
-										allowClick
-									/>
-
-									<TourTooltip
-										open={groupTourProgress(tour, isMobile) === 'group_member_card' && location.hash === ''}
-										anchorEl={document.querySelector('[tour-element="group_member_card"]')}
-										placement='bottom'
-										content={<p className='text-base font-semibold'>Open someone to see the items they've shared.</p>}
-										mask
-										allowClick
-									/>
-								</>
-							)}
 						</>
 					) : (
 						<NotFound />
@@ -301,7 +206,12 @@ interface ListUnassignedAlertProps {
 function ListUnassignedAlert({ open }: ListUnassignedAlertProps) {
 	return (
 		<Collapse in={!!open}>
-			<div className='bg-status-planned/10 px-4 py-2.5 text-sm text-status-planned'>You are not sharing any lists with this group!</div>
+			<div className='bg-status-planned/10 px-4 py-2.5 text-sm text-status-planned'>
+				You aren’t sharing any lists with this group, so its members can’t see your items.{' '}
+				<Link to='/lists' className='font-medium underline underline-offset-4'>
+					Share a list
+				</Link>
+			</div>
 		</Collapse>
 	);
 }

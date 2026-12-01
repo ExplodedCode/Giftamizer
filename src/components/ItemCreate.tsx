@@ -5,14 +5,14 @@ import { useSnackbar } from '../lib/snackbar';
 
 import { Link2, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 
-import { useSupabase, useCreateItem, useGetProfile, ExtractURLFromText, useUpdateTour, itemTourProgress, useGetTour, useGetItems, SKIP_ITEM_TOUR } from '../lib/useSupabase';
+import { useSupabase, useCreateItem, useGetProfile, ExtractURLFromText } from '../lib/useSupabase';
 import { cleanCustomFields, hasIncompleteCustomFields, isCustomFieldIncomplete, nextCustomFieldId } from '../lib/customFields';
 import { CustomField, ItemImageDraft, ListType, Profile } from '../lib/useSupabase/types';
 
 import ListSelector from './ListSelector';
 import ItemImagesInput, { MAX_ITEM_IMAGES, useRemoteImageImport } from './ItemImagesInput';
-import TourTooltip, { TourContent, TourSkipButton } from './TourTooltip';
 import UserSearchSingle from './UserSearchSingle';
+import { Tip } from './onboarding/Tip';
 
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
@@ -57,7 +57,6 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 
 	const { client } = useSupabase();
 	const { data: profile } = useGetProfile();
-	const { data: items } = useGetItems();
 	const createItem = useCreateItem();
 
 	const handleCreate = async () => {
@@ -72,11 +71,6 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 				shopping_item: selectedUser?.user_id ?? null,
 			})
 			.then(() => {
-				// The item exists now, so the tour has nothing left to demonstrate.
-				// Retiring it here rather than in handleClose keeps a plain cancel
-				// (or a stray dialog dismiss) from silently ending the tour.
-				if (itemTourProgress(tour ?? {}, profile?.enable_lists) !== null) skipTour();
-
 				handleClose();
 			})
 			.catch((err) => {
@@ -137,80 +131,12 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 		}
 	};
 
-	//
-	// User tour
-	const addItemFab = React.useRef(null);
-	const [fabLoaded, setFabLoaded] = React.useState<boolean>(false);
-	const [dialogOpenedTour, setDialogOpenedTour] = React.useState<boolean>(false);
-	const [imageDialogOpen, setImageDialogOpen] = React.useState<boolean>(false);
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-
-	const skipTour = async () => {
-		updateTour.mutateAsync(SKIP_ITEM_TOUR);
-	};
-
-	React.useEffect(() => {
-		if (addItemFab.current) setFabLoaded(true);
-	}, [addItemFab]);
-
-	React.useEffect(() => {
-		if (open) {
-			setTimeout(() => {
-				setDialogOpenedTour(true);
-			}, 250);
-		} else {
-			setDialogOpenedTour(false);
-		}
-	}, [open]);
-
-	const welcomeTourContent = (
-		<TourContent title='Welcome to Giftamizer!'>
-			<p>Items are the gifts you'd like to receive — everyone in your groups can see them.</p>
-			{!profile?.enable_lists && (
-				<p className='opacity-80'>Want finer control over who sees what? Turn on Lists in your settings — you can even keep separate lists for your kids or pets.</p>
-			)}
-			<p className='font-medium'>Use the + button to add {items?.length === 0 ? 'your first item' : 'an item'}.</p>
-			<div className='mt-1 flex justify-end'>
-				<TourSkipButton onClick={skipTour} loading={updateTour.isLoading}>
-					Skip Item Tour
-				</TourSkipButton>
-			</div>
-		</TourContent>
-	);
-
-	const tourNextButton = (tourKey: string, label: string = 'Next') => (
-		<div className='mt-1 flex justify-end'>
-			<Button
-				variant='secondary'
-				size='sm'
-				onClick={() => {
-					updateTour.mutateAsync({
-						[tourKey]: true,
-					});
-				}}
-				loading={updateTour.isLoading}
-			>
-				{label}
-			</Button>
-		</div>
-	);
-
 	return (
 		<>
 			<button
 				type='button'
-				{...({ 'tour-element': shoppingItem ? 'shopping_item_create_fab' : 'item_create_fab' } as object)}
-				ref={addItemFab}
-				aria-label='add'
-				onClick={() => {
-					navigate('#create-item');
-					if (!tour?.item_create_fab) {
-						updateTour.mutateAsync({
-							item_create_fab: true,
-						});
-					}
-				}}
+				aria-label={shoppingItem ? 'Add shopping item' : 'Add item'}
+				onClick={() => navigate('#create-item')}
 				className={cn(
 					'fixed right-2 bottom-20 z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-all outline-none',
 					'hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
@@ -236,19 +162,11 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 					</DialogHeader>
 
 					<div className='flex flex-col gap-4'>
-						<ItemImagesInput
-							value={images}
-							onChange={setImages}
-							tourElement='item_image'
-							onDialogOpenChange={(dialogOpen) => {
-								setImageDialogOpen(dialogOpen);
-								if (dialogOpen && !tour?.item_image) {
-									updateTour.mutateAsync({
-										item_image: true,
-									});
-								}
-							}}
-						/>
+						<Tip id='tip_item_link' title='Got a link? Skip the typing.'>
+							<p>Paste a store link into the URL field and we’ll fill in the name, photo and price for you.</p>
+						</Tip>
+
+						<ItemImagesInput value={images} onChange={setImages} />
 
 						<Collapse in={availableImages.length > 0}>
 							<div className='flex gap-2 overflow-x-auto py-1'>
@@ -290,7 +208,6 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 								<FormField label='URL'>
 									<div className='relative'>
 										<Input
-											{...({ 'tour-element': index === 0 ? 'item_url' : undefined } as object)}
 											value={link}
 											maxLength={2000}
 											className='pr-10'
@@ -371,21 +288,14 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 							</div>
 						))}
 
-						{profile?.enable_lists && !shoppingItem && <ListSelector tourElement='item_list_assign' value={lists} onChange={(v) => setLists(v)} />}
+						{profile?.enable_lists && !shoppingItem && <ListSelector value={lists} onChange={(v) => setLists(v)} />}
 
 						<div className='flex items-center justify-between gap-2'>
 							<Button
-								{...({ 'tour-element': 'item_custom_fields' } as object)}
 								variant='outline'
 								size='sm'
 								onClick={() => {
 									setCustomFields([...customFields, { id: nextCustomFieldId(customFields), name: '', value: '' }]);
-
-									if (!tour?.item_custom_fields) {
-										updateTour.mutateAsync({
-											item_custom_fields: true,
-										});
-									}
 								}}
 								disabled={customFields.length === 10 || customFields.some((f) => f.name.trim().length === 0 || f.value.trim().length === 0)}
 							>
@@ -399,7 +309,6 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 								</Button>
 
 								<Button
-									{...({ 'tour-element': 'item_create_btn' } as object)}
 									onClick={handleCreate}
 									disabled={name.trim().length === 0 || (shoppingItem && !selectedUser) || hasIncompleteCustomFields(customFields)}
 									loading={createItem.isLoading}
@@ -412,82 +321,6 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 					</div>
 				</DialogContent>
 			</Dialog>
-
-			{fabLoaded && !imageDialogOpen && tour && (
-				<TourTooltip
-					open={itemTourProgress(tour, profile?.enable_lists) === 'item_create_fab' && location.hash === ''}
-					anchorEl={document.querySelector('[tour-element="item_create_fab"]')}
-					placement='top-end'
-					content={welcomeTourContent}
-					mask
-					allowClick
-				/>
-			)}
-
-			{/* Steps follow the form top to bottom. The name field is deliberately
-			    un-toured: its label already says what it is. */}
-			{fabLoaded && dialogOpenedTour && !imageDialogOpen && tour && (
-				<>
-					<TourTooltip
-						open={itemTourProgress(tour, profile?.enable_lists) === 'item_image' && location.hash === '#create-item'}
-						anchorEl={document.querySelector('[tour-element="item_image"]')}
-						placement='bottom'
-						content={
-							<div>
-								<p>A picture is worth a thousand words. Add one so your friends know exactly what you want.</p>
-								{tourNextButton('item_image')}
-							</div>
-						}
-					/>
-					<TourTooltip
-						open={itemTourProgress(tour, profile?.enable_lists) === 'item_url' && location.hash === '#create-item'}
-						anchorEl={document.querySelector('[tour-element="item_url"]')}
-						placement='top'
-						content={
-							<TourContent title='Paste a link, skip the typing'>
-								<p>For supported stores, Giftamizer fills in the name, picture, description and price for you.</p>
-								<p className='opacity-80'>Use the link button to add up to five links for the same item.</p>
-								{tourNextButton('item_url')}
-							</TourContent>
-						}
-					/>
-					<TourTooltip
-						open={itemTourProgress(tour, profile?.enable_lists) === 'item_custom_fields' && location.hash === '#create-item'}
-						anchorEl={document.querySelector('[tour-element="item_custom_fields"]')}
-						placement='top'
-						content={
-							<TourContent title='Custom Fields'>
-								<p>Add any detail that matters — size, color, or model number.</p>
-								{tourNextButton('item_custom_fields')}
-							</TourContent>
-						}
-					/>
-					{profile?.enable_lists && !shoppingItem && (
-						<TourTooltip
-							open={itemTourProgress(tour, profile?.enable_lists) === 'item_list_assign' && location.hash === '#create-item'}
-							anchorEl={document.querySelector('[tour-element="item_list_assign"]')}
-							placement='top'
-							content={
-								<TourContent title='Choose which lists get this item'>
-									<p>An item is only visible to a group if it's on a list you've shared with that group.</p>
-									{tourNextButton('item_list_assign')}
-								</TourContent>
-							}
-						/>
-					)}
-					<TourTooltip
-						open={itemTourProgress(tour, profile?.enable_lists) === 'item_create_btn' && location.hash === '#create-item'}
-						anchorEl={document.querySelector('[tour-element="item_create_btn"]')}
-						placement='top'
-						content={
-							<div>
-								<p>That's everything — create the item. You can edit or delete it any time from your items page.</p>
-								{tourNextButton('item_create_btn', 'Got it')}
-							</div>
-						}
-					/>
-				</>
-			)}
 		</>
 	);
 }

@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { listTourProgress, useGetGroups, useGetTour, useUpdateLists, useUpdateTour } from '../lib/useSupabase/hooks';
+import { useGetGroups, useUpdateLists } from '../lib/useSupabase/hooks';
 import { GroupType, ListType } from '../lib/useSupabase/types';
 
 import { useSnackbar } from '../lib/snackbar';
@@ -10,7 +10,6 @@ import { Save } from 'lucide-react';
 
 import GroupSelector from './GroupSelector';
 import ImageCropper from './ImageCropper';
-import TourTooltip, { TourContent } from './TourTooltip';
 
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
@@ -60,22 +59,6 @@ export default function ListUpdate({ list, onClose }: ListUpdateProps) {
 			setBio(list.bio);
 		}
 	}, [list]);
-
-	//
-	// User tour
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-
-	const [showTour, setShowTour] = React.useState<boolean>(false);
-	React.useEffect(() => {
-		if (open) {
-			setTimeout(() => {
-				setShowTour(true);
-			}, 250);
-		} else {
-			setShowTour(false);
-		}
-	}, [open]);
 
 	return (
 		<>
@@ -128,34 +111,6 @@ export default function ListUpdate({ list, onClose }: ListUpdateProps) {
 					</div>
 				</DialogContent>
 			</Dialog>
-
-			{showTour && open && tour && groups && (
-				<TourTooltip
-					open={listTourProgress(tour ?? {}) === 'list_group_assign'}
-					anchorEl={document.querySelector('[tour-element="list_group_assign"]')}
-					placement='top'
-					content={
-						<TourContent title='Pick the groups for this list'>
-							<p>Everyone in the groups you choose here can see the items on this list. Leave it empty and the list stays private to you.</p>
-							<div className='mt-1 flex justify-end'>
-								<Button
-									variant='secondary'
-									size='sm'
-									onClick={() => {
-										updateTour.mutateAsync({
-											list_group_assign: true,
-										});
-									}}
-									loading={updateTour.isLoading}
-								>
-									Got it
-								</Button>
-							</div>
-						</TourContent>
-					}
-					allowClick
-				/>
-			)}
 		</>
 	);
 }

@@ -53,9 +53,6 @@ type ItemImagesInputProps = {
 	onChange: (value: ItemImageDraft[]) => void;
 	/** Auto-populates the trailing "add" tile when there are no images yet (e.g. a freshly scraped URL preview). */
 	importedImage?: string;
-	/** Fires when any child crop dialog opens/closes, so a parent tour can hide its tooltips while one is open. */
-	onDialogOpenChange?: (open: boolean) => void;
-	tourElement?: string;
 };
 
 // A new/not-yet-persisted image has no id yet, so it carries a client-side
@@ -73,7 +70,7 @@ const keyOf = (img: ItemImageDraft, index: number) => img.id ?? img.tempId ?? `i
  * A quick click or tap still opens the crop dialog, and the click that follows
  * a drop is swallowed so it doesn't.
  */
-export default function ItemImagesInput({ value, onChange, importedImage, onDialogOpenChange, tourElement }: ItemImagesInputProps) {
+export default function ItemImagesInput({ value, onChange, importedImage }: ItemImagesInputProps) {
 	const sensors = useHoldToDragSensors();
 
 	const [activeKey, setActiveKey] = React.useState<string | null>(null);
@@ -142,11 +139,8 @@ export default function ItemImagesInput({ value, onChange, importedImage, onDial
 									// ImageCropper's own in-dialog clear button calls onChange(undefined); removing a
 									// slot is handled by the X badge below instead, so a clear here is a no-op re-crop.
 									onChange={(url) => onChange(value.map((v, i) => (i === index ? { ...v, url: url ?? v.url } : v)))}
-									onClick={() => onDialogOpenChange?.(true)}
-									onClose={() => onDialogOpenChange?.(false)}
 									square
 									className='aspect-square w-full'
-									{...(index === 0 ? { tour_element: tourElement } : {})}
 								/>
 
 								<SimpleTooltip title='Remove image'>
@@ -174,12 +168,9 @@ export default function ItemImagesInput({ value, onChange, importedImage, onDial
 							onChange={(url) => {
 								if (url) onChange([...value, newImageDraft(url)]);
 							}}
-							onClick={() => onDialogOpenChange?.(true)}
-							onClose={() => onDialogOpenChange?.(false)}
 							square
 							className='aspect-square w-full'
 							importedImage={value.length === 0 ? importedImage : undefined}
-							{...(value.length === 0 ? { tour_element: tourElement } : {})}
 						/>
 					)}
 				</div>

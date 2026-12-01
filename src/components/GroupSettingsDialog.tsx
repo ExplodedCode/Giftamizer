@@ -11,9 +11,6 @@ import {
 	useInviteToGroup,
 	useGetProfile,
 	useLeaveGroup,
-	useGetTour,
-	useUpdateTour,
-	groupSettingsTourProgress,
 } from '../lib/useSupabase';
 import { GroupType, Member, Profile, SecretSanta, SecretSantaStatus } from '../lib/useSupabase/types';
 import { describeUnsentInviteEmails } from '../lib/useSupabase/inviteEmails';
@@ -23,7 +20,6 @@ import { Baby, LogOut, Mail, Save, Send, Settings, Share2, Trash2 } from 'lucide
 
 import UserSearch from './UserSearch';
 import ImageCropper from './ImageCropper';
-import TourTooltip, { TourContent } from './TourTooltip';
 
 import { useMediaQuery } from '../lib/utils';
 import { Button } from './ui/button';
@@ -186,12 +182,6 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 		setSecretSanta(group.secret_santa);
 
 		navigate('#group-settings'); // open dialog
-
-		if (!tour?.group_settings) {
-			updateTour.mutateAsync({
-				group_settings: true,
-			});
-		}
 	};
 
 	React.useEffect(() => {
@@ -200,11 +190,6 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 		setImage(group.image);
 
 		setSecretSanta(group.secret_santa);
-
-		if (!open) setTourStart(false);
-		setTimeout(() => {
-			if (open) setTourStart(true);
-		}, 250);
 	}, [group, open]);
 
 	const handleClose = async () => {
@@ -212,17 +197,6 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 
 		setSelectedInviteUsers([]);
 		if (changed) refetchMembers();
-
-		// Every step of this leg anchors to an owner-only control, so closing the
-		// dialog retires the whole leg rather than stalling members on it.
-		if (!tour?.group_settings || !tour?.group_settings_add_people || !tour?.group_settings_permissions || !tour?.group_settings_secret_santa) {
-			updateTour.mutateAsync({
-				group_settings: true,
-				group_settings_add_people: true,
-				group_settings_permissions: true,
-				group_settings_secret_santa: true,
-			});
-		}
 	};
 
 	const handleLeaveOpen = () => {
@@ -306,12 +280,6 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 	const changed = name !== group.name || inviteLink !== group.invite_link || image !== group.image || stateUpdater !== '';
 
 	//
-	// User tour
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const [tourStart, setTourStart] = React.useState(false);
-
-	//
 	// link invite
 	const inviteURL = `${window.location.protocol}//${window.location.host}/group-invite/${group.id}`;
 	const handleSharing = async () => {
@@ -333,13 +301,13 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 	return (
 		<>
 			{isDesktop ? (
-				<Button {...({ 'tour-element': 'group_settings' } as object)} variant='outline' size='sm' onClick={handleOpen}>
+				<Button variant='outline' size='sm' onClick={handleOpen}>
 					Manage
 				</Button>
 			) : (
 				<button
 					type='button'
-					{...({ 'tour-element': 'group_settings' } as object)}
+					aria-label='Manage group'
 					onClick={handleOpen}
 					className='flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 				>
@@ -373,7 +341,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 								<div className='min-w-0 flex-1'>
 									<UserSearch selectedInviteUsers={selectedInviteUsers} setSelectedInviteUsers={setSelectedInviteUsers} members={members!} disabled={!owner} />
 								</div>
-								<div {...({ 'tour-element': 'group_settings_permissions' } as object)} className='shrink-0'>
+								<div className='shrink-0'>
 									<Select value={inviteUsersOwner ? '1' : '0'} onValueChange={(value) => setInviteUsersOwner(value === '1' ? true : false)} disabled={!owner}>
 										<SelectTrigger className='w-28'>
 											<SelectValue />
@@ -385,6 +353,12 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 									</Select>
 								</div>
 							</div>
+						)}
+						{owner && (
+							<p className='-mt-2 text-xs text-muted-foreground'>
+								Search for people already on Giftamizer, or type an email to invite someone new. <b>Members</b> see everyone’s shared gift ideas. <b>Owners</b> can also rename the
+								group, invite people and manage access.
+							</p>
 						)}
 
 						<div>
@@ -410,10 +384,13 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 						</div>
 
 						{owner && secretSanta?.status === SecretSantaStatus.Off && (
-							<div {...({ 'tour-element': 'group_settings_secret_santa' } as object)} className='w-fit'>
-								<Button disabled={changed} loading={updateGroup.isLoading} onClick={handleSecretSantaEnable}>
-									Enable Secret Santa
-								</Button>
+							<div className='flex flex-col gap-1.5'>
+								<p className='text-xs text-muted-foreground'>Secret Santa draws names so everyone shops for one person. Each member only sees their own match.</p>
+								<div className='w-fit'>
+									<Button disabled={changed} loading={updateGroup.isLoading} onClick={handleSecretSantaEnable}>
+										Enable Secret Santa
+									</Button>
+								</div>
 							</div>
 						)}
 
@@ -543,93 +520,6 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 				loading={updateGroup.isLoading}
 				onConfirm={() => handleSecretSantaRemove()}
 			/>
-
-			{tour && tourStart && (
-				<>
-					<TourTooltip
-						open={groupSettingsTourProgress(tour) === 'group_settings_add_people'}
-						anchorEl={document.querySelector('[tour-element="group_settings_add_people"]')}
-						placement='top'
-						content={
-							<div>
-								<p>Search for people already on Giftamizer, or type an email address to invite someone new.</p>
-								<div className='mt-1 flex justify-end'>
-									<Button
-										variant='secondary'
-										size='sm'
-										onClick={() => {
-											updateTour.mutateAsync({
-												group_settings_add_people: true,
-											});
-										}}
-										loading={updateTour.isLoading}
-									>
-										Next
-									</Button>
-								</div>
-							</div>
-						}
-						mask
-					/>
-
-					<TourTooltip
-						open={groupSettingsTourProgress(tour) === 'group_settings_permissions'}
-						anchorEl={document.querySelector('[tour-element="group_settings_permissions"]')}
-						placement='top'
-						content={
-							<div className='flex flex-col gap-1'>
-								<p>
-									<b>Members</b> can see everyone in the group and the items they've shared.
-								</p>
-								<p>
-									<b>Owners</b> can do that plus rename the group, invite people, and manage everyone's access.
-								</p>
-								<div className='mt-1 flex justify-end'>
-									<Button
-										variant='secondary'
-										size='sm'
-										onClick={() => {
-											updateTour.mutateAsync({
-												group_settings_permissions: true,
-											});
-										}}
-										loading={updateTour.isLoading}
-									>
-										Next
-									</Button>
-								</div>
-							</div>
-						}
-						mask
-					/>
-
-					<TourTooltip
-						open={groupSettingsTourProgress(tour) === 'group_settings_secret_santa'}
-						anchorEl={document.querySelector('[tour-element="group_settings_secret_santa"]')}
-						placement='top'
-						content={
-							<TourContent title='Secret Santa'>
-								<p>Draw names for the group and everyone gets one person to shop for — each member only sees their own assignment.</p>
-								<div className='mt-1 flex justify-end'>
-									<Button
-										variant='secondary'
-										size='sm'
-										onClick={() => {
-											updateTour.mutateAsync({
-												group_settings_secret_santa: true,
-											});
-										}}
-										loading={updateTour.isLoading}
-									>
-										Got it
-									</Button>
-								</div>
-							</TourContent>
-						}
-						mask
-					/>
-				</>
-			)}
 		</>
 	);
 }
