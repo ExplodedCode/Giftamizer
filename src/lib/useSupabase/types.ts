@@ -346,7 +346,8 @@ export interface FeedEvent {
 	claimed_by_me: boolean;
 	actor: { user_id: string; first_name: string; last_name: string; avatar_token: number | null; image?: string } | null;
 	group: { id: string; name: string; image_token: number | null; image?: string } | null;
-	item: { id: string; name: string; user_id: string; first_image_id: string | null; child_list_id: string | null; image?: string } | null;
+	/** `updated_at` isn't returned by get_feed today; when it is, it versions the cached photo URL. */
+	item: { id: string; name: string; user_id: string; first_image_id: string | null; child_list_id: string | null; updated_at?: string; image?: string } | null;
 	subject: { user_id: string; first_name: string; last_name: string } | null;
 }
 

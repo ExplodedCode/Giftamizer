@@ -9,7 +9,7 @@ import { ExternalInvite, GroupType, ListType, Member, Profile } from '../types';
 import { dataUrlToFile } from '../utils';
 import { LISTS_QUERY_KEY } from './useLists';
 import { FakeDelay, useGetProfile } from '.';
-import { getSignedUrl, getSignedUrls } from '../storageUrls';
+import { getSignedUrl, getSignedUrls, invalidateSignedUrls } from '../storageUrls';
 import { getUnsentInviteEmail, UnsentInviteEmail } from '../inviteEmails';
 
 export const GROUPS_QUERY_KEY = ['groups'];
@@ -63,7 +63,7 @@ export const useGetGroups = () => {
 			const signedUrls = await getSignedUrls(
 				client,
 				'groups',
-				data.filter((g: any) => g.image_token).map((g: any) => `${g.id}`)
+				data.filter((g: any) => g.image_token).map((g: any) => ({ path: `${g.id}`, version: g.image_token }))
 			);
 
 			return data.map((g: any) => {
@@ -95,7 +95,7 @@ export const useRefreshGroup = () => {
 				.single();
 
 			// @ts-ignore
-			return { ...data, image: data.image_token ? await getSignedUrl(client, 'groups', `${data.id}`) : undefined } as GroupType;
+			return { ...data, image: data.image_token ? await getSignedUrl(client, 'groups', `${data.id}`, data.image_token) : undefined } as GroupType;
 		},
 		{
 			onSuccess: (update: GroupType) => {
@@ -145,7 +145,7 @@ export const useCreateGroup = () => {
 				if (imageError) throw imageError;
 
 				// @ts-ignore
-				newGroup.image = await getSignedUrl(client, 'groups', `${data.id}`);
+				newGroup.image = await getSignedUrl(client, 'groups', `${data.id}`, data.image_token);
 			}
 
 			// Add fake member relationships
@@ -317,7 +317,9 @@ export const useGetGroupMembers = (group_id: string) => {
 			const memberAvatarUrls = await getSignedUrls(
 				client,
 				'avatars',
-				(data as unknown as Member[]).filter((m) => m.profile.avatar_token && m.profile.avatar_token !== -1).map((m) => `${m.user_id}`)
+				(data as unknown as Member[])
+					.filter((m) => m.profile.avatar_token && m.profile.avatar_token !== -1)
+					.map((m) => ({ path: `${m.user_id}`, version: m.profile.avatar_token }))
 			);
 			var memberList: Member[] = (data as unknown as Member[]).map((m) => {
 				return {
@@ -349,7 +351,7 @@ export const useGetGroupMembers = (group_id: string) => {
 			const listAvatarUrls = await getSignedUrls(
 				client,
 				'lists',
-				(lists as any[]).filter((l) => l.avatar_token).map((l) => `${l.id}`)
+				(lists as any[]).filter((l) => l.avatar_token).map((l) => ({ path: `${l.id}`, version: l.avatar_token }))
 			);
 			var childLists: Member[] = (lists as any[]).map((l) => {
 				return {
@@ -430,7 +432,7 @@ export const useRefreshGroupMembers = (group_id: string) => {
 							last_name: '',
 							email: `${data.profile.first_name} ${data.profile.last_name}`,
 							// @ts-ignore
-							image: data.avatar_token ? await getSignedUrl(client, 'lists', `${data.id}`) : undefined,
+							image: data.avatar_token ? await getSignedUrl(client, 'lists', `${data.id}`, data.avatar_token) : undefined,
 							bio: data.bio,
 							avatar_token: null,
 							enable_lists: false,
@@ -464,7 +466,7 @@ export const useRefreshGroupMembers = (group_id: string) => {
 						profile: {
 							...update.profile,
 							// @ts-ignore
-							image: update.profile.avatar_token ? await getSignedUrl(client, 'avatars', `${update.user_id}`) : '',
+							image: update.profile.avatar_token ? await getSignedUrl(client, 'avatars', `${update.user_id}`, update.profile.avatar_token) : '',
 						},
 					};
 				}
@@ -588,10 +590,12 @@ export const useUpdateGroup = () => {
 					upsert: true,
 				});
 				if (imageError) throw imageError;
+				invalidateSignedUrls('groups', [update.group.id]);
 
 				// @ts-ignore
-				update.group.image = await getSignedUrl(client, 'groups', `${data.id}`);
+				update.group.image = await getSignedUrl(client, 'groups', `${data.id}`, data.image_token);
 			} else if (data.image_token === null) {
+				invalidateSignedUrls('groups', [update.group.id]);
 				update.group.image = undefined;
 			}
 
@@ -734,10 +738,12 @@ export const useInviteToGroup = () => {
 					upsert: true,
 				});
 				if (imageError) throw imageError;
+				invalidateSignedUrls('groups', [update.group.id]);
 
 				// @ts-ignore
-				update.group.image = await getSignedUrl(client, 'groups', `${data.id}`);
+				update.group.image = await getSignedUrl(client, 'groups', `${data.id}`, data.image_token);
 			} else if (data.image_token === null) {
+				invalidateSignedUrls('groups', [update.group.id]);
 				update.group.image = undefined;
 			}
 
@@ -952,6 +958,7 @@ export const useDeleteGroup = () => {
 		async (id: string): Promise<string> => {
 			const { error } = await client.from('groups').delete().eq('id', id);
 			if (error) throw error;
+			invalidateSignedUrls('groups', [id]);
 
 			return id;
 		},
