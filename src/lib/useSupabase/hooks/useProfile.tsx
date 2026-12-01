@@ -7,7 +7,7 @@ import { useSupabase } from './useSupabase';
 import { ProfileType } from '../types';
 import { dataUrlToFile } from '../utils';
 import { useGetItems } from './useItems';
-import { getSignedUrl } from '../storageUrls';
+import { getSignedUrl, invalidateSignedUrls } from '../storageUrls';
 
 const QUERY_KEY = ['profile'];
 
@@ -56,6 +56,7 @@ export const useGetProfile = () => {
 							if (imageError) {
 								console.log(imageError);
 							} else {
+								invalidateSignedUrls('avatars', [user.id]);
 								await client
 									.from('profiles')
 									.update({
@@ -70,7 +71,7 @@ export const useGetProfile = () => {
 			//#endregion
 
 			// @ts-ignore
-			profile.image = profile.avatar_token && profile.avatar_token !== -1 ? await getSignedUrl(client, 'avatars', `${user.id}`) : undefined;
+			profile.image = profile.avatar_token && profile.avatar_token !== -1 ? await getSignedUrl(client, 'avatars', `${user.id}`, profile.avatar_token) : undefined;
 
 			return profile as ProfileType;
 		},
@@ -123,9 +124,11 @@ export const useUpdateProfile = () => {
 					upsert: true,
 				});
 				if (imageError) throw imageError;
+				invalidateSignedUrls('avatars', [user.id]);
 
 				profile.image = update.image;
 			} else if (profile.avatar_token === null || profile.avatar_token === -1) {
+				invalidateSignedUrls('avatars', [user.id]);
 				profile.image = undefined;
 			} else {
 				profile.image = update.image;
@@ -194,6 +197,7 @@ export const useUpdateAvatar = () => {
 				upsert: true,
 			});
 			if (imageError) throw imageError;
+			invalidateSignedUrls('avatars', [user.id]);
 
 			// bump the token so other clients re-sign the URL (it also drives the Feed's "updated their photo" event)
 			const avatar_token = Date.now();

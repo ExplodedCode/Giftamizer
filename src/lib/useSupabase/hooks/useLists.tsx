@@ -8,7 +8,7 @@ import { ItemType, ListType } from '../types';
 import { dataUrlToFile } from '../utils';
 import { ITEMS_QUERY_KEY } from './useItems';
 import { FakeDelay } from '.';
-import { getSignedUrl, getSignedUrls } from '../storageUrls';
+import { getSignedUrl, getSignedUrls, invalidateSignedUrls } from '../storageUrls';
 
 export const DEFAULT_LIST_ID = 'default';
 
@@ -26,7 +26,7 @@ export const useGetLists = () => {
 			const signedUrls = await getSignedUrls(
 				client,
 				'lists',
-				data.filter((l: any) => l.avatar_token).map((l: any) => `${l.id}`)
+				data.filter((l: any) => l.avatar_token).map((l: any) => ({ path: `${l.id}`, version: l.avatar_token }))
 			);
 
 			return data.map((l: any) => {
@@ -66,7 +66,7 @@ export const useCreateList = () => {
 				if (imageError) throw imageError;
 
 				// @ts-ignore
-				newlist.image = await getSignedUrl(client, 'lists', `${data.id}`);
+				newlist.image = await getSignedUrl(client, 'lists', `${data.id}`, data.avatar_token);
 			}
 
 			// Add list-group relationships
@@ -127,10 +127,12 @@ export const useUpdateLists = () => {
 					upsert: true,
 				});
 				if (imageError) throw imageError;
+				invalidateSignedUrls('lists', [list.id]);
 
 				// @ts-ignore
-				list.image = await getSignedUrl(client, 'lists', `${data.id}`);
+				list.image = await getSignedUrl(client, 'lists', `${data.id}`, data.avatar_token);
 			} else if (data.avatar_token === null) {
+				invalidateSignedUrls('lists', [list.id]);
 				list.image = undefined;
 			}
 
@@ -209,6 +211,7 @@ export const useDeleteList = () => {
 		async (id: string): Promise<string> => {
 			const { error } = await client.from('lists').delete().eq('id', id);
 			if (error) throw error;
+			invalidateSignedUrls('lists', [id]);
 
 			return id;
 		},

@@ -147,7 +147,7 @@ export default function SecretSanta({ group, members }: SecretSantaProps) {
 			}
 
 			const membership = data as unknown as Member;
-			const image = membership.profile.avatar_token ? await getSignedUrl(client, 'avatars', `${user.id}`) : '';
+			const image = membership.profile.avatar_token ? await getSignedUrl(client, 'avatars', `${user.id}`, membership.profile.avatar_token) : '';
 
 			if (!active) return;
 
