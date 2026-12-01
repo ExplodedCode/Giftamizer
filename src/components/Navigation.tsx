@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link, useNavigate, useLocation, Location } from 'react-router-dom';
 import { SnackbarKey, useSnackbar } from '../lib/snackbar';
 
-import { useSupabase, useGetProfile, useGetLists, DEFAULT_LIST_ID, useFeedUnreadCount, useChecklist } from '../lib/useSupabase';
+import { useSupabase, useGetProfile, useGetLists, useFeedUnreadCount, useChecklist } from '../lib/useSupabase';
 import { GroupType, ListType, UserRoles } from '../lib/useSupabase/types';
 
 import { TransitionGroup } from 'react-transition-group';
@@ -195,8 +195,10 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 		if (isDesktop) setMobileNavOpen(false);
 	}, [isDesktop]);
 
-	const pinnedLists = lists ? [...lists.filter((l) => l.id === DEFAULT_LIST_ID), ...lists.filter((l) => l.id !== DEFAULT_LIST_ID)].filter((l) => l.pinned === true) : [];
-	const pinnedGroups = groups?.filter((g) => g.my_membership[0].pinned === true) ?? [];
+	// Both come in the user's own order (Lists / Groups pages). Memberships are
+	// pinned by default, so a pending invite has to be left out explicitly.
+	const pinnedLists = lists?.filter((l) => l.pinned === true) ?? [];
+	const pinnedGroups = groups?.filter((g) => g.my_membership[0].pinned === true && !g.my_membership[0].invite) ?? [];
 
 	const feedSelected = location.pathname.startsWith('/feed');
 	const itemsSelected = location.pathname === '/' || location.pathname === '/items';
@@ -208,8 +210,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			.includes(location.pathname?.split('/lists/')?.[1]?.split('/')?.[0]);
 	const groupsSelected =
 		location.pathname.startsWith('/groups') &&
-		!groups
-			?.filter((g) => g.my_membership[0].pinned === true)
+		!pinnedGroups
 			.map((g) => g.id)
 			.includes(location.pathname?.split('/groups/')?.[1]?.split('/')?.[0]);
 

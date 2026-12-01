@@ -7,7 +7,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { X } from 'lucide-react';
 
 import ImageCropper from './ImageCropper';
-import { NO_DRAG_ATTR, preventTouchContextMenu, SUPPRESS_CLICK_MS, useGuardedListeners, useHoldToDragSensors } from './SortableItemList';
+import { NO_DRAG_ATTR, preventTouchContextMenu, SUPPRESS_CLICK_MS, useGuardedListeners, useHoldToDragSensors } from './SortableList';
 import { useSnackbar } from '../lib/snackbar';
 import { ItemImageDraft } from '../lib/useSupabase/types';
 import { remoteUrlToDataUrl } from '../lib/useSupabase/utils';
@@ -65,7 +65,7 @@ const keyOf = (img: ItemImageDraft, index: number) => img.id ?? img.tempId ?? `i
  * plus a trailing "add" instance - each crop dialog, dropzone and paste
  * handler is reused as-is rather than reimplemented.
  *
- * Reordering works like the item lists (SortableItemList): press and hold a
+ * Reordering works like the item lists (SortableList): press and hold a
  * tile to lift it, a ghost follows the pointer and the other tiles make room.
  * A quick click or tap still opens the crop dialog, and the click that follows
  * a drop is swallowed so it doesn't.
