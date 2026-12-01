@@ -9,7 +9,7 @@ import { ItemImage, ItemImageDraft, ItemStatuses, ItemType, MemberItemType } fro
 import { dataUrlToFile } from '../utils';
 import { useGetProfile } from './useProfile';
 import { CLAIMED_ITEMS_QUERY_KEY } from './useMember';
-import { getSignedUrl, getSignedUrls, collectItemImagePaths, resolveItemImages } from '../storageUrls';
+import { getSignedUrl, getSignedUrls, collectItemImageRequests, resolveItemImages, invalidateSignedUrls, ImageVersion } from '../storageUrls';
 import { applyItemOrder, ItemOrderUpdate } from '../../itemOrder';
 
 const MAX_ITEM_IMAGES = 6;
@@ -17,8 +17,16 @@ const MAX_ITEM_IMAGES = 6;
 // Diffs the dialog's draft images[] against what's persisted (`existing`,
 // pass [] for a brand-new item) and applies storage uploads/item_images
 // inserts/deletes/position updates to bring the DB in line. Shared by
-// useCreateItem and useUpdateItems.
-async function syncItemImages(client: SupabaseClient, itemId: string, userId: string, draft: ItemImageDraft[], existing: ItemImage[]): Promise<ItemImage[]> {
+// useCreateItem and useUpdateItems. `version` is the item's updated_at after
+// this save - the new images' signed URLs are cached against it.
+async function syncItemImages(
+	client: SupabaseClient,
+	itemId: string,
+	userId: string,
+	draft: ItemImageDraft[],
+	existing: ItemImage[],
+	version: ImageVersion
+): Promise<ItemImage[]> {
 	// A draft with no id is a brand-new image, which only has bytes to upload if
 	// it's a data: URL. Anything else (e.g. a bare remote URL) would insert an
 	// item_images row with no storage object behind it, so never persist those.
@@ -100,11 +108,15 @@ async function syncItemImages(client: SupabaseClient, itemId: string, userId: st
 		throw err;
 	}
 
+	// Uploaded-over (re-cropped) and removed images must not keep serving a cached URL.
+	const uploadedPaths = planned.filter((p) => p.hasUpload).map((p) => `${itemId}/${p.id}`);
+	invalidateSignedUrls('items', [...uploadedPaths, ...removed.map((img) => `${itemId}/${img.id}`)]);
+
 	// One batched call for every freshly uploaded image's signed URL.
 	const signedUrls = await getSignedUrls(
 		client,
 		'items',
-		planned.filter((p) => p.hasUpload).map((p) => `${itemId}/${p.id}`)
+		uploadedPaths.map((path) => ({ path, version }))
 	);
 
 	return planned.map((p) => ({
@@ -141,7 +153,7 @@ export const useGetItems = () => {
 				.order('position', { foreignTable: 'item_images' });
 			if (error) throw error;
 
-			const signedUrls = await getSignedUrls(client, 'items', collectItemImagePaths(data as any));
+			const signedUrls = await getSignedUrls(client, 'items', collectItemImageRequests(data as any));
 
 			return data.map((i: any) => {
 				return { ...i, images: resolveItemImages(i, signedUrls) };
@@ -174,7 +186,7 @@ export const useCreateItem = () => {
 			newItem.lists = [];
 
 			try {
-				newItem.images = await syncItemImages(client, newItem.id, user.id, item.images ?? [], []);
+				newItem.images = await syncItemImages(client, newItem.id, user.id, item.images ?? [], [], data.updated_at);
 			} catch (err) {
 				// Don't leave a half-created item behind: the dialog stays open on error, so a
 				// retry would otherwise create a duplicate. (Cascades to any item_images rows.)
@@ -219,7 +231,7 @@ export const useCreateItem = () => {
 				if (item.shopping_item) {
 					const { data: profile } = await client.from('profiles').select(`*`).eq('user_id', item.shopping_item).single();
 					const { data: itemStatus } = await client.from('items_status').upsert({ item_id: item.id, user_id: user.id, status: ItemStatuses.planned }).select().single();
-					const avatarImage = profile.avatar_token ? await getSignedUrl(client, 'avatars', `${profile.user_id}`) : undefined;
+					const avatarImage = profile.avatar_token ? await getSignedUrl(client, 'avatars', `${profile.user_id}`, profile.avatar_token) : undefined;
 
 					let shoppingItem: MemberItemType = {
 						...item,
@@ -264,7 +276,7 @@ export const useUpdateItems = () => {
 			if (existingImagesError) throw existingImagesError;
 			const existingImages: ItemImage[] = (existingImagesData ?? []).map((img: any) => ({ id: img.id, position: img.position }));
 
-			const images = await syncItemImages(client, item.id, item.user_id, item.images ?? [], existingImages);
+			const images = await syncItemImages(client, item.id, item.user_id, item.images ?? [], existingImages, data.updated_at);
 
 			// update list-group relationships
 			const { data: listsData, error: ListsError } = await client.from('items_lists').select('*').eq('item_id', item.id);
@@ -313,7 +325,7 @@ export const useUpdateItems = () => {
 
 				if (item_updated.shopping_item) {
 					const { data: profile } = await client.from('profiles').select(`*`).eq('user_id', item_updated.shopping_item).single();
-					const avatarImage = profile.avatar_token ? await getSignedUrl(client, 'avatars', `${profile.user_id}`) : undefined;
+					const avatarImage = profile.avatar_token ? await getSignedUrl(client, 'avatars', `${profile.user_id}`, profile.avatar_token) : undefined;
 
 					let shoppingItem: MemberItemType = {
 						...item_updated,
@@ -471,6 +483,7 @@ export const useDeleteItem = () => {
 			} else {
 				const { error } = await client.from('items').delete().eq('id', d.id);
 				if (error) throw error;
+				invalidateSignedUrls('items', [d.id]);
 			}
 
 			return d;
@@ -552,6 +565,7 @@ export const useEmptyTrash = () => {
 			for (let item of items) {
 				const { error } = await client.from('items').delete().eq('id', item);
 				if (error) throw error;
+				invalidateSignedUrls('items', [item]);
 			}
 
 			return items;

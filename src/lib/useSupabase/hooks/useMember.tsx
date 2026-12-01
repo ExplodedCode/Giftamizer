@@ -7,7 +7,7 @@ import { useSupabase } from './useSupabase';
 import { GROUPS_QUERY_KEY } from './useGroup';
 import { ItemStatus, ItemStatuses, MemberItemType } from '../types';
 import { FakeDelay } from '.';
-import { getSignedUrls, collectItemImagePaths, resolveItemImages } from '../storageUrls';
+import { getSignedUrls, collectItemImageRequests, resolveItemImages } from '../storageUrls';
 
 const MEMBER_ITEMS_QUERY_KEY = ['items'];
 export const CLAIMED_ITEMS_QUERY_KEY = ['claimed_items'];
@@ -75,7 +75,7 @@ export const useGetMemberItems = (group_id: string, user_id: string, list_id?: s
 				}
 				if (res.error) throw res.error;
 
-				const signedUrls = await getSignedUrls(client, 'items', collectItemImagePaths(res.data as any));
+				const signedUrls = await getSignedUrls(client, 'items', collectItemImageRequests(res.data as any));
 				return res.data.map((i: any) => {
 					return { ...i, images: resolveItemImages(i, signedUrls) };
 				}) as MemberItemType[];
@@ -108,7 +108,7 @@ export const useGetMemberItems = (group_id: string, user_id: string, list_id?: s
 					.order('position', { foreignTable: 'item_images' });
 				if (res.error) throw res.error;
 
-				const signedUrls = await getSignedUrls(client, 'items', collectItemImagePaths(res.data as any));
+				const signedUrls = await getSignedUrls(client, 'items', collectItemImageRequests(res.data as any));
 				return res.data.map((i: any) => {
 					return { ...i, images: resolveItemImages(i, signedUrls) };
 				}) as MemberItemType[];
@@ -150,7 +150,7 @@ export const useRefreshItem = (group_id: string, user_id: string, list_id?: stri
 				.order('position', { foreignTable: 'item_images' })
 				.single();
 
-			const signedUrls = await getSignedUrls(client, 'items', collectItemImagePaths([data as any]));
+			const signedUrls = await getSignedUrls(client, 'items', collectItemImageRequests([data as any]));
 			return { ...data, images: resolveItemImages(data as any, signedUrls) } as MemberItemType;
 		},
 		{
@@ -301,20 +301,22 @@ export const useClaimedItems = () => {
 			if (ShoppingItemError) throw ShoppingItemError;
 
 			const allItems = [...data, ...ShoppingItemData];
-			const itemImageUrls = await getSignedUrls(client, 'items', collectItemImagePaths(allItems as any));
-			const avatarUrls = await getSignedUrls(
-				client,
-				'avatars',
-				allItems.filter((i) => i.profile?.avatar_token).map((i) => `${i.profile.user_id}`)
-			);
-			const listAvatarUrls = await getSignedUrls(
-				client,
-				'lists',
-				allItems
-					.flatMap((i: any) => i.items_lists ?? [])
-					.filter((il: any) => il.lists?.avatar_token)
-					.map((il: any) => `${il.lists.id}`)
-			);
+			const [itemImageUrls, avatarUrls, listAvatarUrls] = await Promise.all([
+				getSignedUrls(client, 'items', collectItemImageRequests(allItems as any)),
+				getSignedUrls(
+					client,
+					'avatars',
+					allItems.filter((i) => i.profile?.avatar_token).map((i) => ({ path: `${i.profile.user_id}`, version: i.profile.avatar_token }))
+				),
+				getSignedUrls(
+					client,
+					'lists',
+					allItems
+						.flatMap((i: any) => i.items_lists ?? [])
+						.filter((il: any) => il.lists?.avatar_token)
+						.map((il: any) => ({ path: `${il.lists.id}`, version: il.lists.avatar_token }))
+				),
+			]);
 
 			return allItems.map((i: any) => {
 				return {
