@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { useSupabase } from './useSupabase';
 import { FeedCursor, FeedEvent, FeedPage, ProfileType } from '../types';
-import { getSignedUrls } from '../storageUrls';
+import { getSignedUrls, SignedUrlRequest } from '../storageUrls';
 
 export const FEED_QUERY_KEY = ['feed'];
 const FEED_UNREAD_QUERY_KEY = ['feed', 'unread'];
@@ -17,27 +17,28 @@ const hasImage = (token: number | null | undefined) => token !== null && token !
  * signed in one batch per bucket here.
  */
 async function resolveFeedImages(client: ReturnType<typeof useSupabase>['client'], events: FeedEvent[]): Promise<FeedEvent[]> {
-	const avatarPaths = new Set<string>();
-	const groupPaths = new Set<string>();
-	const itemPaths = new Set<string>();
+	const avatars: SignedUrlRequest[] = [];
+	const groups: SignedUrlRequest[] = [];
+	const items: SignedUrlRequest[] = [];
 
 	events.forEach((e) => {
-		if (e.actor && hasImage(e.actor.avatar_token)) avatarPaths.add(e.actor.user_id);
-		if (e.group && hasImage(e.group.image_token)) groupPaths.add(e.group.id);
-		if (e.item?.first_image_id) itemPaths.add(`${e.item.id}/${e.item.first_image_id}`);
+		if (e.actor && hasImage(e.actor.avatar_token)) avatars.push({ path: e.actor.user_id, version: e.actor.avatar_token });
+		if (e.group && hasImage(e.group.image_token)) groups.push({ path: e.group.id, version: e.group.image_token });
+		// no updated_at from get_feed (yet): reuses any cached URL for the photo still in date
+		if (e.item?.first_image_id) items.push({ path: `${e.item.id}/${e.item.first_image_id}`, version: e.item.updated_at });
 	});
 
-	const [avatars, groups, items] = await Promise.all([
-		getSignedUrls(client, 'avatars', [...avatarPaths]),
-		getSignedUrls(client, 'groups', [...groupPaths]),
-		getSignedUrls(client, 'items', [...itemPaths]),
+	const [avatarUrls, groupUrls, itemUrls] = await Promise.all([
+		getSignedUrls(client, 'avatars', avatars),
+		getSignedUrls(client, 'groups', groups),
+		getSignedUrls(client, 'items', items),
 	]);
 
 	return events.map((e) => ({
 		...e,
-		actor: e.actor ? { ...e.actor, image: avatars[e.actor.user_id] } : null,
-		group: e.group ? { ...e.group, image: groups[e.group.id] } : null,
-		item: e.item ? { ...e.item, image: e.item.first_image_id ? items[`${e.item.id}/${e.item.first_image_id}`] : undefined } : null,
+		actor: e.actor ? { ...e.actor, image: avatarUrls[e.actor.user_id] } : null,
+		group: e.group ? { ...e.group, image: groupUrls[e.group.id] } : null,
+		item: e.item ? { ...e.item, image: e.item.first_image_id ? itemUrls[`${e.item.id}/${e.item.first_image_id}`] : undefined } : null,
 	}));
 }
 

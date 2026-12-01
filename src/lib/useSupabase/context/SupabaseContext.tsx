@@ -3,6 +3,7 @@ import React from 'react';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { SupabaseContextType } from '../types';
 import { useQueryClient } from '@tanstack/react-query';
+import { clearSignedUrlCache } from '../storageUrls';
 
 export const SupabaseContext = React.createContext<SupabaseContextType>({
 	sb: null,
@@ -42,6 +43,7 @@ export const SupabaseContextProvider: React.FC<{ client: SupabaseClient; childre
 				if (event === 'SIGNED_OUT') {
 					client.removeAllChannels();
 					queryClient.removeQueries(); // invalidate cache
+					clearSignedUrlCache();
 					setUser(null);
 				}
 			});
