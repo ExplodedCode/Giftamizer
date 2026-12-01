@@ -7,5 +7,4 @@
 
 ## User Interface
 
-- why can you skip all of the tours except for the shopping tour?
 - consider making settings autosave when you toggle feature flags

@@ -2,21 +2,19 @@ import * as React from 'react';
 import { SnackbarKey, useSnackbar } from '../lib/snackbar';
 import moment from 'moment';
 
-import { groupInviteTourProgress, useActiveTourLeg, useGetGroups, useGetTour, useSupabase, useUpdateTour } from '../lib/useSupabase';
+import { useGetGroups, useSupabase } from '../lib/useSupabase';
 import { NotificationType } from '../lib/useSupabase/types';
 
 import { TransitionGroup } from 'react-transition-group';
-import { NavigateFunction, useLocation, useNavigate } from 'react-router-dom';
+import { NavigateFunction, useNavigate } from 'react-router-dom';
 import { Bell, X } from 'lucide-react';
 
 import InvitesDialog, { InvitesDialogRefs } from './InvitesDialog';
-import TourTooltip, { TourContent } from './TourTooltip';
 import { GiftIcon } from './SvgIcons';
 
 import { NotificationIcon } from './ui/icon-map';
 import { NotificationBadge } from './ui/notification-badge';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { TourHint } from './ui/tour-hint';
 import { Collapse } from './ui/collapse';
 import { Button } from './ui/button';
 
@@ -77,13 +75,12 @@ function renderItem({ notification, invitesDialogRef, dismissNotification, handl
 }
 
 export default function Notifications() {
-	const location = useLocation();
 	const navigate = useNavigate();
 
 	const { client, user } = useSupabase();
 	const { enqueueSnackbar, closeSnackbar } = useSnackbar();
 
-	const { data: groups, isLoading: groupsLoading } = useGetGroups();
+	const { data: groups } = useGetGroups();
 
 	const notificationBtnRef = React.useRef<HTMLButtonElement>(null); // invite dialog ref
 	const invitesDialogRef = React.useRef<InvitesDialogRefs | null>(null); // invite dialog ref
@@ -92,11 +89,6 @@ export default function Notifications() {
 
 	const [notifications, setNotifications] = React.useState<NotificationType[] | undefined>(undefined);
 
-	//
-	// user tour
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const activeTourLeg = useActiveTourLeg();
 
 	React.useEffect(() => {
 		const getNotifications = async () => {
@@ -144,12 +136,6 @@ export default function Notifications() {
 	}, [client, closeSnackbar, enqueueSnackbar, user]);
 
 	const handleOpen = async () => {
-		if (!tour?.group_invite_nav) {
-			updateTour.mutateAsync({
-				group_invite_nav: true,
-			});
-		}
-
 		setOpen(true);
 
 		notifications?.forEach(async (notification) => {
@@ -161,12 +147,6 @@ export default function Notifications() {
 
 	const handleClose = () => {
 		setOpen(false);
-
-		if (!tour?.group_invite_button) {
-			updateTour.mutateAsync({
-				group_invite_nav: false,
-			});
-		}
 	};
 
 	const dismissAllNotifications = async () => {
@@ -190,7 +170,7 @@ export default function Notifications() {
 				<PopoverTrigger asChild>
 					<button
 						type='button'
-						{...({ 'tour-element': 'group_invite_nav' } as object)}
+						aria-label='Notifications'
 						ref={notificationBtnRef}
 						className='flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 					>
@@ -204,28 +184,16 @@ export default function Notifications() {
 					<div className='flex items-center justify-between border-b border-border px-3 py-2'>
 						<p className='text-sm font-semibold'>Notifications</p>
 						<NotificationBadge count={inviteCount}>
-							<TourHint
-								title={<p className='font-semibold'>Review your invites here.</p>}
-								placement='bottom-end'
-								open={activeTourLeg === 'group_invite' && groupInviteTourProgress(tour ?? {}) === 'group_invite_button' && open}
+							<Button
+								variant='outline'
+								size='sm'
+								onClick={() => {
+									handleClose();
+									invitesDialogRef.current?.handleClickOpen();
+								}}
 							>
-								<Button
-									variant='outline'
-									size='sm'
-									onClick={() => {
-										if (!tour?.group_invite_button) {
-											updateTour.mutateAsync({
-												group_invite_button: true,
-											});
-										}
-
-										handleClose();
-										invitesDialogRef.current?.handleClickOpen();
-									}}
-								>
-									Group Invites
-								</Button>
-							</TourHint>
+								Group Invites
+							</Button>
 						</NotificationBadge>
 					</div>
 
@@ -249,19 +217,6 @@ export default function Notifications() {
 			</Popover>
 
 			<InvitesDialog ref={invitesDialogRef} />
-
-			{!groupsLoading && tour && activeTourLeg === 'group_invite' && location.hash === '' && (
-				<>
-					<TourTooltip
-						open={groupInviteTourProgress(tour) === 'group_invite_nav'}
-						anchorEl={document.querySelector('[tour-element="group_invite_nav"]')}
-						placement='bottom'
-						content={<TourContent title="You've been invited to a group!">Open your notifications to accept or decline.</TourContent>}
-						mask
-						allowClick
-					/>
-				</>
-			)}
 		</>
 	);
 }

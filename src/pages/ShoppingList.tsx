@@ -1,21 +1,23 @@
 import React from 'react';
 import { useSnackbar } from '../lib/snackbar';
 
-import { shoppingTourProgress, useClaimedItems, useGetTour, useUpdateTour, useActiveTourLeg, SKIP_SHOPPING_TOUR } from '../lib/useSupabase';
+import { useNavigate } from 'react-router-dom';
+import { ShoppingCart, Users } from 'lucide-react';
+
+import { useClaimedItems } from '../lib/useSupabase';
 
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
 import { ItemStatuses, MemberItemType } from '../lib/useSupabase/types';
-import TourTooltip, { TourSkipButton } from '../components/TourTooltip';
-import { useLocation } from 'react-router-dom';
 import ItemCreate from '../components/ItemCreate';
 
 import { Button } from '../components/ui/button';
+import { EmptyState } from '../components/ui/empty-state';
 import { LabeledCheckbox } from '../components/ui/checkbox';
 import { PageHeader } from '../components/ui/page-header';
 
 export default function ShoppingList() {
 	const { enqueueSnackbar } = useSnackbar();
-	const location = useLocation();
+	const navigate = useNavigate();
 
 	const { data: items, isLoading, isError, error } = useClaimedItems();
 
@@ -39,24 +41,12 @@ export default function ShoppingList() {
 		return show;
 	};
 
-	//
-	// user tour
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const activeTourLeg = useActiveTourLeg();
-
-	const handleSkipTour = () => {
-		updateTour.mutateAsync(SKIP_SHOPPING_TOUR);
-	};
-
 	return (
 		<>
 			<PageHeader
 				crumbs={[{ label: 'Claimed Items' }]}
 				actions={
-					<div {...({ 'tour-element': 'shopping_filter' } as object)}>
-						<LabeledCheckbox label='Show Purchased' checked={hidePurchased} onCheckedChange={(checked) => setHidePurchased(checked === true)} />
-					</div>
+					<LabeledCheckbox label='Show Purchased' checked={hidePurchased} onCheckedChange={(checked) => setHidePurchased(checked === true)} />
 				}
 			/>
 
@@ -69,76 +59,28 @@ export default function ShoppingList() {
 							<ItemCard index={index} key={item.id} item={item} editable={item.shopping_item !== null} />
 						))}
 
-					{items?.filter((i) => !i.archived && !i.deleted)?.filter(filterItems).length === 0 && (
-						<div className='mt-24 text-center'>
-							<p className='mb-1 text-xl font-medium'>Your shopping list is empty!</p>
-							<p className='text-muted-foreground'>Mark items as planned to keep track of what to get for your friends and family.</p>
-						</div>
+					{items && items.filter((i) => !i.archived && !i.deleted).length === 0 && (
+						<EmptyState
+							icon={<ShoppingCart />}
+							title='Nothing to shop for yet'
+							description='When you mark someone’s gift as Planned or Purchased, it lands here so you have one list to shop from. Buying something that isn’t on anyone’s list? Add it with the cart button.'
+							actions={
+								<Button variant='outline' onClick={() => navigate('/groups')}>
+									<Users />
+									Browse your groups
+								</Button>
+							}
+						/>
+					)}
+
+					{items && items.filter((i) => !i.archived && !i.deleted).length > 0 && items.filter((i) => !i.archived && !i.deleted).filter(filterItems).length === 0 && (
+						<p className='mt-16 text-center text-muted-foreground'>Everything here is purchased. Turn on Show Purchased to see it.</p>
 					)}
 				</div>
 
 				{isLoading && <ItemCardSkeletonList />}
 
 				<ItemCreate shoppingItem />
-
-				{tour && activeTourLeg === 'shopping' && (
-					<>
-						<TourTooltip
-							open={shoppingTourProgress(tour) === 'shopping_filter' && location.hash === ''}
-							anchorEl={document.querySelector('[tour-element="shopping_filter"]')}
-							placement='bottom'
-							content={
-								<div>
-									<p>Everything you've marked as planned or purchased lands here. Items you've already bought are hidden until you turn this on.</p>
-									<div className='mt-1 flex justify-end gap-2'>
-										<TourSkipButton onClick={handleSkipTour} loading={updateTour.isLoading}>
-											Skip Shopping Tour
-										</TourSkipButton>
-										<Button
-											variant='secondary'
-											size='sm'
-											onClick={() => {
-												updateTour.mutateAsync({
-													shopping_filter: true,
-												});
-											}}
-											loading={updateTour.isLoading}
-										>
-											Next
-										</Button>
-									</div>
-								</div>
-							}
-						/>
-
-						<TourTooltip
-							open={shoppingTourProgress(tour) === 'shopping_item' && location.hash === ''}
-							anchorEl={document.querySelector('[tour-element="shopping_item_create_fab"]')}
-							placement='top-end'
-							content={
-								<div>
-									<p>Buying something that isn't on anyone's list? Add it here and it'll be tracked alongside the rest.</p>
-									<div className='mt-1 flex justify-end'>
-										<Button
-											variant='secondary'
-											size='sm'
-											onClick={() => {
-												updateTour.mutateAsync({
-													shopping_item: true,
-												});
-											}}
-											loading={updateTour.isLoading}
-										>
-											Got it
-										</Button>
-									</div>
-								</div>
-							}
-							mask
-							allowClick
-						/>
-					</>
-				)}
 			</div>
 		</>
 	);
