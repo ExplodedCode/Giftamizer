@@ -20,7 +20,7 @@ export const useGetLists = () => {
 	return useQuery({
 		queryKey: LISTS_QUERY_KEY,
 		queryFn: async (): Promise<ListType[]> => {
-			const { data, error } = await client.from('lists').select('*, groups( id, name )').eq('user_id', user.id).order('name', { ascending: true });
+			const { data, error } = await client.from('lists').select('*, groups( id, name )').eq('user_id', user.id).order('sort_order').order('name', { ascending: true });
 			if (error) throw error;
 
 			const signedUrls = await getSignedUrls(
@@ -277,6 +277,57 @@ export const useSetListPin = () => {
 						return updatedLists;
 					}
 					return prevLists;
+				});
+			},
+		}
+	);
+};
+
+let listOrderQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Saves the user's whole list order: `ids` in display order (position 1 is
+ * the top). Updated optimistically, so the drop sticks at once; saves run one
+ * at a time so two quick drags can't land out of order.
+ */
+export const useSaveListOrder = () => {
+	const queryClient = useQueryClient();
+	const { client } = useSupabase();
+
+	return useMutation(
+		async (ids: string[]): Promise<string[]> => {
+			const run = listOrderQueue.then(async () => {
+				const { error } = await client.rpc('save_list_order', { _list_ids: ids });
+				if (error) throw error;
+			});
+			listOrderQueue = run.catch(() => undefined);
+			await run;
+
+			return ids;
+		},
+		{
+			onMutate: async (ids) => {
+				await queryClient.cancelQueries(LISTS_QUERY_KEY);
+				const previous = queryClient.getQueryData<ListType[]>(LISTS_QUERY_KEY);
+				queryClient.setQueryData(LISTS_QUERY_KEY, (prevLists: ListType[] | undefined) => {
+					if (!prevLists) return prevLists;
+					const position = new Map(ids.map((id, index) => [id, index + 1]));
+					return prevLists
+						.map((list) => (position.has(list.id) ? { ...list, sort_order: position.get(list.id) } : list))
+						.sort((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity));
+				});
+				return { previous };
+			},
+			onError: (_err, _ids, context) => {
+				if (context?.previous) queryClient.setQueryData(LISTS_QUERY_KEY, context.previous);
+				// A later save may already have been applied on top of the snapshot; re-sync.
+				queryClient.invalidateQueries(LISTS_QUERY_KEY);
+			},
+			onSuccess: () => {
+				// Google Analytics
+				ReactGA.event({
+					category: 'list',
+					action: 'Reorder Lists',
 				});
 			},
 		}
