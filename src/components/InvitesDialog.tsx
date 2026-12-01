@@ -5,7 +5,7 @@ import { useSnackbar } from '../lib/snackbar';
 
 import { Check, X } from 'lucide-react';
 
-import { useGetGroups, useAcceptGroupInvite, useDeclineGroupInvite, useGetTour } from '../lib/useSupabase';
+import { useGetGroups, useAcceptGroupInvite, useDeclineGroupInvite } from '../lib/useSupabase';
 import { GroupType } from '../lib/useSupabase/types';
 
 import { Button } from './ui/button';
@@ -24,10 +24,6 @@ const InvitesDialog: React.ForwardRefRenderFunction<InvitesDialogRefs> = (props,
 	const { enqueueSnackbar } = useSnackbar();
 
 	const { data: groups } = useGetGroups();
-
-	//
-	// user tour
-	const { data: tour } = useGetTour();
 
 	const open = location.hash === '#group-invitations';
 
@@ -49,9 +45,7 @@ const InvitesDialog: React.ForwardRefRenderFunction<InvitesDialogRefs> = (props,
 			.mutateAsync(group)
 			.then(() => {
 				handleClose();
-				if (tour?.group_nav) {
-					navigate(`/groups/${group.id}`);
-				}
+				navigate(`/groups/${group.id}`);
 			})
 			.catch((err) => {
 				enqueueSnackbar(`Unable to accept group invite! ${err.message}`, { variant: 'error' });

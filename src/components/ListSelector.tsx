@@ -9,19 +9,16 @@ type ListSelectorProps = {
 	value?: ListType[];
 	onChange?: (value: ListType[]) => void;
 	disabled?: boolean;
-	/** Forwarded as the tour-element DOM attribute for the guided tour. */
-	tourElement?: string;
 };
 
-export default function ListSelector({ value, onChange, disabled, tourElement }: ListSelectorProps) {
+export default function ListSelector({ value, onChange, disabled }: ListSelectorProps) {
 	const { data: lists } = useGetLists();
 
 	const listTypeSelected = value?.length === 0 ? undefined : value?.[0]?.child_list ? 'child' : 'list';
 
 	return lists ? (
-		<FormField label='Lists'>
+		<FormField label='Lists' helperText='This item shows up in every group these lists are shared with.'>
 			<MultiCombobox<ListType>
-				tourElement={tourElement}
 				value={(value as ListType[]) ?? []}
 				onChange={(v) => {
 					if (onChange) onChange(v);

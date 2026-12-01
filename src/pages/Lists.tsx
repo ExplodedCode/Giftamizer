@@ -1,18 +1,17 @@
 import React, { useEffect } from 'react';
 
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
-import { useDeleteList, useGetLists, DEFAULT_LIST_ID, useGetTour, useUpdateTour, listTourProgress, useActiveTourLeg, SKIP_LIST_TOUR } from '../lib/useSupabase/hooks';
-import { ListType, TourSteps } from '../lib/useSupabase/types';
+import { useDeleteList, useGetLists, DEFAULT_LIST_ID } from '../lib/useSupabase/hooks';
+import { ListType } from '../lib/useSupabase/types';
 
 import { useSnackbar } from '../lib/snackbar';
 import { TransitionGroup } from 'react-transition-group';
-import { UseMutationResult } from '@tanstack/react-query';
-import { Baby, ClipboardList, EllipsisVertical, Pencil, Trash2, TriangleAlert } from 'lucide-react';
+import { Baby, ClipboardList, EllipsisVertical, Pencil, Share2, Trash2, TriangleAlert } from 'lucide-react';
 
 import ListCreate from '../components/ListCreate';
 import ListUpdate from '../components/ListUpdate';
-import TourTooltip, { TourContent, TourSkipButton } from '../components/TourTooltip';
+import { Tip } from '../components/onboarding/Tip';
 
 import { Button } from '../components/ui/button';
 import { Chip } from '../components/ui/chip';
@@ -24,32 +23,16 @@ import { Spinner } from '../components/ui/spinner';
 import { UserAvatar } from '../components/ui/avatar';
 
 interface RenderListItemProps {
-	index: number;
 	list: ListType;
 	handleListEdit?: (list: ListType) => void;
-	tour: TourSteps | undefined;
-	updateTour: UseMutationResult<TourSteps, unknown, TourSteps, unknown>;
 }
-function RenderListItem({ index, list, handleListEdit, tour, updateTour }: RenderListItemProps) {
+function RenderListItem({ list, handleListEdit }: RenderListItemProps) {
 	const { enqueueSnackbar } = useSnackbar();
 	const navigate = useNavigate();
 
 	const deleteList = useDeleteList();
 
-	const [open, setOpen] = React.useState(false);
 	const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
-
-	// Opening the menu completes the `list_menu` step - the Edit entry inside it
-	// needs no callout of its own.
-	const handleOpenChange = (next: boolean) => {
-		setOpen(next);
-
-		if (next && !tour?.list_menu) {
-			updateTour.mutateAsync({
-				list_menu: true,
-			});
-		}
-	};
 
 	const handleDelete = async (id: string) => {
 		await deleteList
@@ -78,9 +61,9 @@ function RenderListItem({ index, list, handleListEdit, tour, updateTour }: Rende
 						<span className='flex flex-col text-xs'>
 							<span className='flex items-center gap-1 font-semibold text-status-planned'>
 								<TriangleAlert className='size-3.5' />
-								This list is not assigned any groups!
+								Not shared with any groups
 							</span>
-							<span className='text-muted-foreground italic'>Add this list to a groups for the items to be visible to others.</span>
+							<span className='text-muted-foreground'>Only you can see the items on this list.</span>
 						</span>
 					) : (
 						<span className='flex flex-wrap gap-1'>
@@ -94,11 +77,17 @@ function RenderListItem({ index, list, handleListEdit, tour, updateTour }: Rende
 				</div>
 			</button>
 
-			<DropdownMenu open={open} onOpenChange={handleOpenChange}>
+			{list.groups.length === 0 && handleListEdit && (
+				<Button variant='outline' size='sm' className='shrink-0' onClick={() => handleListEdit(list)}>
+					<Share2 />
+					Share
+				</Button>
+			)}
+
+			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<button
 						type='button'
-						{...({ 'tour-element': index === 0 ? 'list_menu' : undefined } as object)}
 						aria-label='list menu'
 						className='flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 					>
@@ -145,7 +134,6 @@ function RenderListItem({ index, list, handleListEdit, tour, updateTour }: Rende
 export default function Lists() {
 	const { enqueueSnackbar } = useSnackbar();
 	const navigate = useNavigate();
-	const location = useLocation();
 
 	const { data: lists, isLoading, isError, error } = useGetLists();
 	const [listEdit, setListEdit] = React.useState<ListType | null>(null);
@@ -156,106 +144,35 @@ export default function Lists() {
 		}
 	}, [isError, error, enqueueSnackbar]);
 
-	//
-	// User tour
-	const [showTour, setShowTour] = React.useState<boolean>(false);
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const activeTourLeg = useActiveTourLeg();
-	useEffect(() => {
-		if (!isLoading) {
-			setTimeout(() => {
-				setShowTour(true);
-			}, 100);
-		}
-	}, [isLoading]);
-
-	const handleSkipListTour = () => {
-		updateTour.mutateAsync(SKIP_LIST_TOUR);
-	};
-
 	return (
 		<>
 			<PageHeader crumbs={[{ label: 'Lists' }]} />
 
-			{activeTourLeg === 'list' && listTourProgress(tour ?? {}) === 'list_intro' && location.hash === '' && (
-				<div className='fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 p-4'>
-					<div className='max-w-[550px] rounded-xl bg-primary p-5 text-primary-foreground shadow-xl'>
-						<TourContent title='Get Started with Lists!'>
-							<p>A list is a bundle of items you share with specific groups — so your coworkers don't have to see the gift you picked out for your partner.</p>
-							<p>You can also create separate managed lists for your kids or pets.</p>
-
-							{/* Opaque card surface: a translucent status tint would blend into the primary
-							    background behind it and read as plain green. */}
-							<div className='mt-1 rounded-lg bg-card p-3 text-sm text-card-foreground'>
-								<p className='mb-1 flex items-center gap-1.5 font-bold'>
-									<TriangleAlert className='size-4 text-status-planned' />
-									Two things to remember
-								</p>
-								<p>
-									An item shows up for a group only when the list is shared with that group <b>and</b> the item is on that list.
-								</p>
-							</div>
-
-							<div className='mt-2 flex justify-end gap-2'>
-								<TourSkipButton onClick={handleSkipListTour} loading={updateTour.isLoading}>
-									Skip List Tour
-								</TourSkipButton>
-								<Button
-									variant='secondary'
-									size='sm'
-									onClick={() => {
-										if (!tour?.list_intro) {
-											updateTour.mutateAsync({
-												list_nav: true,
-												list_intro: true,
-											});
-										}
-									}}
-									loading={updateTour.isLoading}
-								>
-									Get Started
-								</Button>
-							</div>
-						</TourContent>
-					</div>
-				</div>
-			)}
-
 			<div className='mx-auto max-w-xl px-4 pt-6 pb-12'>
+				<Tip id='tip_lists' title='How lists work' className='mb-4'>
+					<p>
+						A list is a bundle of gift ideas you share with the groups you choose, so your family and your friends can each see a different list. An item shows up in a group only
+						when it’s on a list that’s shared with that group.
+					</p>
+					<p>You can also make separate lists for kids or pets and manage them yourself.</p>
+				</Tip>
+
 				{lists && (
 					<>
 						<TransitionGroup component={null}>
-							{[...lists.filter((l) => l.id === DEFAULT_LIST_ID)!, ...lists.filter((l) => l.id !== DEFAULT_LIST_ID)!]?.map((list, index) => (
+							{[...lists.filter((l) => l.id === DEFAULT_LIST_ID)!, ...lists.filter((l) => l.id !== DEFAULT_LIST_ID)!]?.map((list) => (
 								<Collapse key={list.id} className='[&>*]:mb-2'>
 									<RenderListItem
-										index={index}
 										list={list}
 										handleListEdit={(l) => {
 											setListEdit(l);
-											navigate('#list-edit'); // close dialog
+											navigate('#list-edit'); // open dialog
 										}}
-										tour={tour}
-										updateTour={updateTour}
 									/>
 								</Collapse>
 							))}
 						</TransitionGroup>
 
-						{showTour && tour && (
-							<TourTooltip
-								open={activeTourLeg === 'list' && listTourProgress(tour ?? {}) === 'list_menu' && location.hash === ''}
-								anchorEl={document.querySelector('[tour-element="list_menu"]')}
-								placement='bottom-end'
-								content={
-									<TourContent title='Share your first list'>
-										<p>Open this menu and choose Edit to add your {lists?.find((l) => l.id === DEFAULT_LIST_ID)?.name} list to a group.</p>
-									</TourContent>
-								}
-								mask
-								allowClick
-							/>
-						)}
 					</>
 				)}
 

@@ -4,12 +4,13 @@ import { useSnackbar } from '../lib/snackbar';
 import { useDebouncedCallback } from 'use-debounce';
 
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { TriangleAlert } from 'lucide-react';
+import { CircleHelp, Lightbulb, ListChecks, Sparkles, TriangleAlert } from 'lucide-react';
 
-import { useGetProfile, useSupabase, useUpdateProfile, useUpdateTour } from '../lib/useSupabase';
+import { TIP_IDS, useGetProfile, useGetTour, useSupabase, useUpdateProfile, useUpdateTour } from '../lib/useSupabase';
 import EmailEditor from '../components/EmailEditor';
 import ImageCropper from '../components/ImageCropper';
 import HomeSelector from '../components/HomeSelector';
+import { FEATURE_COPY } from '../components/onboarding/copy';
 
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
@@ -25,6 +26,19 @@ export interface GroupsWithoutCoOwner {
 	id: string;
 	name: string;
 	owner_count: number;
+}
+
+function HelpRow({ icon, title, description, action }: { icon: React.ReactNode; title: React.ReactNode; description: React.ReactNode; action: React.ReactNode }) {
+	return (
+		<div className='flex items-center gap-3 p-3 sm:p-4'>
+			<span className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4'>{icon}</span>
+			<div className='flex min-w-0 flex-1 flex-col'>
+				<p className='text-sm font-medium'>{title}</p>
+				<p className='text-xs text-muted-foreground'>{description}</p>
+			</div>
+			<div className='shrink-0'>{action}</div>
+		</div>
+	);
 }
 
 function SettingRow({ label, helper, checked, onCheckedChange }: { label: React.ReactNode; helper?: React.ReactNode; checked: boolean; onCheckedChange: (checked: boolean) => void }) {
@@ -74,8 +88,10 @@ export default function Account() {
 	const deleteOpen = location.hash === '#my-account-delete';
 
 	//
-	// User tour
+	// Onboarding (welcome dialog, checklist, tips)
+	const { data: tour } = useGetTour();
 	const updateTour = useUpdateTour();
+	const dismissedTips = TIP_IDS.filter((id) => tour?.[id]);
 
 	// Skip the autosave effects that fire when the profile first loads (and populates the fields below)
 	const skipTextSaveRef = React.useRef(true);
@@ -290,28 +306,18 @@ export default function Account() {
 
 					<SettingRow
 						label='Lists'
-						helper={
-							<>
-								Allows you to create item lists and assign them to groups. <i>Even create separate managed lists for your kids or pets</i>
-							</>
-						}
+						helper={FEATURE_COPY.lists.settingsHelper}
 						checked={enableLists}
 						onCheckedChange={(checked) => {
 							setEnableLists(checked);
-
-							if (checked) {
-								updateTour.mutateAsync({
-									list_tour_start: true,
-								});
-							} else if (location.pathname.startsWith('/lists')) {
-								navigate('/');
-							}
+						
+							if (!checked && location.pathname.startsWith('/lists')) navigate('/');
 						}}
 					/>
 
 					<SettingRow
-						label='Trash Can'
-						helper='Recover deleted items'
+						label='Trash'
+						helper={FEATURE_COPY.trash.settingsHelper}
 						checked={enableTrash}
 						onCheckedChange={(checked) => {
 							setEnableTrash(checked);
@@ -321,8 +327,8 @@ export default function Account() {
 					/>
 
 					<SettingRow
-						label='Item Archive'
-						helper='Hide items from groups without deleting them.'
+						label='Archive'
+						helper={FEATURE_COPY.archive.settingsHelper}
 						checked={enableArchive}
 						onCheckedChange={(checked) => {
 							setEnableArchive(checked);
@@ -349,6 +355,82 @@ export default function Account() {
 					/>
 
 					<SettingRow label='Invites' helper='Get notified when someone invites you to a new group' checked={emailInvites} onCheckedChange={(checked) => setEmailInvites(checked)} />
+				</div>
+
+				<Separator />
+
+				<div className='flex flex-col gap-3'>
+					<h2 className='text-lg font-semibold'>Help</h2>
+
+					<div className='flex flex-col divide-y divide-border rounded-xl border border-border'>
+						<HelpRow
+							icon={<Sparkles />}
+							title='Welcome & setup'
+							description='Replay the welcome screens and review how your items are shared.'
+							action={
+								<Button
+									variant='outline'
+									size='sm'
+									onClick={() => {
+										updateTour.mutate({ welcome: false });
+										navigate('/items');
+									}}
+								>
+									Replay
+								</Button>
+							}
+						/>
+
+						{tour?.checklist_hidden && (
+							<HelpRow
+								icon={<ListChecks />}
+								title='Getting started checklist'
+								description='Show the checklist at the top of your Items page again.'
+								action={
+									<Button
+										variant='outline'
+										size='sm'
+										onClick={() => {
+											updateTour.mutate({ checklist_hidden: false });
+											navigate('/items');
+										}}
+									>
+										Show
+									</Button>
+								}
+							/>
+						)}
+
+						<HelpRow
+							icon={<Lightbulb />}
+							title='Tips'
+							description={dismissedTips.length > 0 ? `Bring back the ${dismissedTips.length === 1 ? 'tip' : `${dismissedTips.length} tips`} you’ve dismissed.` : 'You haven’t dismissed any tips.'}
+							action={
+								<Button
+									variant='outline'
+									size='sm'
+									disabled={dismissedTips.length === 0}
+									onClick={() => {
+										updateTour.mutate(Object.fromEntries(TIP_IDS.map((id) => [id, false])));
+										enqueueSnackbar('Tips will show up again where they apply.', { variant: 'success' });
+									}}
+								>
+									Reset
+								</Button>
+							}
+						/>
+
+						<HelpRow
+							icon={<CircleHelp />}
+							title='Contact us'
+							description='Having trouble, or have a question or idea? We’d love to hear from you.'
+							action={
+								<Button variant='outline' size='sm' asChild>
+									<Link to='/support'>Get help</Link>
+								</Button>
+							}
+						/>
+					</div>
 				</div>
 
 				<Separator />
@@ -393,68 +475,6 @@ export default function Account() {
 						</div>
 					</div>
 				</div>
-
-				<Separator />
-
-				<div className='flex flex-col gap-2'>
-					<h2 className='text-lg font-semibold'>Support</h2>
-					<p className='text-sm'>
-						If you're experiencing any issues or just have a question, please{' '}
-						<Link to='/support' className='text-primary underline-offset-4 hover:underline'>
-							contact us
-						</Link>
-						.
-					</p>
-				</div>
-
-				<button
-					type='button'
-					className='cursor-pointer self-start text-sm text-primary underline-offset-4 hover:underline'
-					onClick={() => {
-						updateTour.mutateAsync({
-							item_create_fab: false,
-							item_image: false,
-							item_url: false,
-							item_custom_fields: false,
-							item_list_assign: false,
-							item_create_btn: false,
-
-							group_invite_nav: false,
-							group_invite_button: false,
-
-							group_nav: false,
-							group_create_fab: false,
-							group_create_image: false,
-							group_card: false,
-							group_settings: false,
-							group_pin: false,
-							group_member_card: false,
-							group_member_item_status: false,
-							group_member_item_status_taken: false,
-							group_member_item_filter: false,
-
-							group_settings_add_people: false,
-							group_settings_permissions: false,
-							group_settings_secret_santa: false,
-
-							// `list_tour_start` gates the whole list leg on the Lists
-							// feature being on, so it tracks the toggle rather than reset.
-							list_tour_start: enableLists,
-							list_nav: false,
-							list_intro: false,
-							list_menu: false,
-							list_group_assign: false,
-
-							shopping_nav: false,
-							shopping_filter: false,
-							shopping_item: false,
-						});
-
-						navigate('/');
-					}}
-				>
-					Reset User Tour
-				</button>
 			</div>
 
 			<ConfirmDialog
