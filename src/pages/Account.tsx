@@ -4,9 +4,10 @@ import { useSnackbar } from '../lib/snackbar';
 import { useDebouncedCallback } from 'use-debounce';
 
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CircleHelp, Lightbulb, ListChecks, Sparkles, TriangleAlert } from 'lucide-react';
+import { CircleHelp, Download, Lightbulb, ListChecks, Sparkles, TriangleAlert } from 'lucide-react';
 
-import { TIP_IDS, useGetProfile, useGetTour, useSupabase, useUpdateProfile, useUpdateTour } from '../lib/useSupabase';
+import { TIP_IDS, useGetDataExports, useGetProfile, useGetTour, useRequestDataExport, useSupabase, useUpdateProfile, useUpdateTour } from '../lib/useSupabase';
+import DataExportRow from '../components/DataExportRow';
 import EmailEditor from '../components/EmailEditor';
 import ImageCropper from '../components/ImageCropper';
 import HomeSelector from '../components/HomeSelector';
@@ -86,6 +87,25 @@ export default function Account() {
 	const [saveStatus, setSaveStatus] = React.useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
 	const deleteOpen = location.hash === '#my-account-delete';
+
+	//
+	// Privacy: "Request my data" exports
+	const { data: dataExports } = useGetDataExports();
+	const requestDataExport = useRequestDataExport();
+	const exportProcessing = dataExports?.some((e) => e.status === 'processing') ?? false;
+	const privacyRef = React.useRef<HTMLDivElement>(null);
+
+	// The "Your data is ready" notification links here.
+	React.useEffect(() => {
+		if (location.hash === '#privacy') privacyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}, [location.hash]);
+
+	const handleRequestDataExport = async () => {
+		await requestDataExport
+			.mutateAsync()
+			.then(() => enqueueSnackbar('We’re getting your data ready. We’ll let you know when it’s done.', { variant: 'success' }))
+			.catch((err) => enqueueSnackbar(`Unable to request your data! ${err.message}`, { variant: 'error' }));
+	};
 
 	//
 	// Onboarding (welcome dialog, checklist, tips)
@@ -473,6 +493,27 @@ export default function Account() {
 								Delete My Account
 							</Button>
 						</div>
+					</div>
+				</div>
+
+				<Separator />
+
+				<div id='privacy' ref={privacyRef} className='flex scroll-mt-16 flex-col gap-3'>
+					<h2 className='text-lg font-semibold'>Privacy</h2>
+
+					<div className='flex flex-col divide-y divide-border rounded-xl border border-border'>
+						<HelpRow
+							icon={<Download />}
+							title='Request my data'
+							description='Get a copy of your profile, items, lists, groups and photos, plus a page to browse it all. Each download is available for 14 days.'
+							action={
+								<Button variant='outline' size='sm' loading={requestDataExport.isLoading} disabled={exportProcessing} onClick={handleRequestDataExport}>
+									Request
+								</Button>
+							}
+						/>
+
+						{dataExports?.map((dataExport) => <DataExportRow key={dataExport.id} dataExport={dataExport} />)}
 					</div>
 				</div>
 			</div>
