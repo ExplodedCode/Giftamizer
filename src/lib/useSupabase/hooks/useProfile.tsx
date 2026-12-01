@@ -100,6 +100,8 @@ export const useUpdateProfile = () => {
 					enable_archive: update.enable_archive,
 					enable_trash: update.enable_trash,
 					enable_snowfall: update.enable_snowfall,
+					email_promotional: update.email_promotional,
+					email_invites: update.email_invites,
 					// only touch the token when the photo really changes (a new upload, or removal) - it drives the Feed's "updated their photo" event
 					...(update.image?.startsWith('data:') ? { avatar_token: Date.now() } : update.image ? {} : { avatar_token: -1 }),
 				})
