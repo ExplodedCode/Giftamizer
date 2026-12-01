@@ -1,14 +1,13 @@
-import React from 'react';
+import { NavigateFunction, useNavigate, useParams } from 'react-router-dom';
+import { Mail, UserPlus, Users } from 'lucide-react';
 
-import { NavigateFunction, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { UseMutationResult } from '@tanstack/react-query';
-
-import { groupTourProgress, useActiveTourLeg, useGetGroups, useGetTour, useUpdateTour } from '../lib/useSupabase';
-import { GroupType, TourSteps } from '../lib/useSupabase/types';
+import { useGetGroups } from '../lib/useSupabase';
+import { GroupType } from '../lib/useSupabase/types';
 
 import GroupCreate from '../components/GroupCreate';
-import TourTooltip from '../components/TourTooltip';
 
+import { Button } from '../components/ui/button';
+import { EmptyState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { Spinner } from '../components/ui/spinner';
 
@@ -16,23 +15,13 @@ interface RenderGroupProps {
 	index: number;
 	group: GroupType;
 	navigate: NavigateFunction;
-
-	tour: TourSteps | undefined;
-	updateTour: UseMutationResult<TourSteps, unknown, TourSteps, unknown>;
 }
-function RenderGroup({ index, group, navigate, tour, updateTour }: RenderGroupProps) {
+function RenderGroup({ index, group, navigate }: RenderGroupProps) {
 	return (
-		<div {...({ 'tour-element': index === 0 ? 'group_card' : undefined } as object)} className='w-full sm:w-[250px]'>
+		<div className='w-full sm:w-[250px]'>
 			<button
 				type='button'
-				onClick={() => {
-					navigate(`/groups/${group.id}`);
-					if (!tour?.group_card) {
-						updateTour.mutateAsync({
-							group_card: true,
-						});
-					}
-				}}
+				onClick={() => navigate(`/groups/${group.id}`)}
 				className='group block w-full animate-in cursor-pointer overflow-hidden rounded-xl border border-border bg-card text-left shadow-xs backdrop-blur-none transition-all outline-none fade-in zoom-in-95 fill-mode-backwards hover:shadow-md hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring'
 				style={{ animationDelay: `${index * 25}ms` }}
 			>
@@ -54,25 +43,10 @@ function RenderGroup({ index, group, navigate, tour, updateTour }: RenderGroupPr
 
 export default function Groups() {
 	const navigate = useNavigate();
-	const location = useLocation();
 	const { group: groupID, user: userID } = useParams();
 
 	const { data: groups, isLoading } = useGetGroups();
-
-	//
-	// User tour
-	const [showTour, setShowTour] = React.useState<boolean>(false);
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const activeTourLeg = useActiveTourLeg();
-
-	React.useEffect(() => {
-		if (!isLoading) {
-			setTimeout(() => {
-				setShowTour(true);
-			}, 400);
-		}
-	}, [isLoading]);
+	const inviteCount = groups?.filter((g) => g.my_membership[0].invite).length ?? 0;
 
 	return (
 		<>
@@ -83,15 +57,30 @@ export default function Groups() {
 					{groups
 						?.filter((g) => !g.my_membership[0].invite)
 						.map((group, index) => (
-							<RenderGroup key={group.id} index={index} group={group} navigate={navigate} tour={tour} updateTour={updateTour} />
+							<RenderGroup key={group.id} index={index} group={group} navigate={navigate} />
 						))}
 				</div>
 
 				{groups?.filter((g) => !g.my_membership[0].invite)?.length === 0 && (
-					<div className='mt-24 text-center'>
-						<p className='mb-1 text-xl font-medium'>You don't have any groups!</p>
-						<p className='text-muted-foreground'>Create or join a group with your friends and family.</p>
-					</div>
+					<EmptyState
+						icon={<Users />}
+						title='No groups yet'
+						description='A group is a circle of people, like your family or friends, who share wish lists and quietly coordinate gifts. Create one and invite people, or ask someone to send you an invite link.'
+						actions={
+							<>
+								<Button onClick={() => navigate('#new-group')}>
+									<UserPlus />
+									Create a group
+								</Button>
+								{inviteCount > 0 && (
+									<Button variant='outline' onClick={() => navigate('#group-invitations')}>
+										<Mail />
+										{inviteCount === 1 ? 'View your invite' : `View ${inviteCount} invites`}
+									</Button>
+								)}
+							</>
+						}
+					/>
 				)}
 
 				{isLoading && (
@@ -102,19 +91,6 @@ export default function Groups() {
 			</div>
 
 			<GroupCreate />
-
-			{groups && groups?.filter((g) => g.my_membership[0].invite).length === 0 && showTour && tour && activeTourLeg === 'group' && location.hash === '' && (
-				<>
-					<TourTooltip
-						open={groupTourProgress(tour, false) === 'group_card'}
-						anchorEl={document.querySelector('[tour-element="group_card"]')}
-						placement='bottom'
-						content={<p className='text-base font-semibold'>Open a group to see who's in it.</p>}
-						mask
-						allowClick
-					/>
-				</>
-			)}
 		</>
 	);
 }

@@ -2,40 +2,27 @@ import * as React from 'react';
 import { Link, useNavigate, useLocation, Location } from 'react-router-dom';
 import { SnackbarKey, useSnackbar } from '../lib/snackbar';
 
-import {
-	useSupabase,
-	useGetProfile,
-	useGetLists,
-	DEFAULT_LIST_ID,
-	useGetTour,
-	useUpdateTour,
-	groupTourProgress,
-	listTourProgress,
-	shoppingTourProgress,
-	useActiveTourLeg,
-	useFeedUnreadCount,
-	SKIP_GROUP_TOUR,
-	SKIP_LIST_TOUR,
-	SKIP_SHOPPING_TOUR,
-} from '../lib/useSupabase';
+import { useSupabase, useGetProfile, useGetLists, DEFAULT_LIST_ID, useFeedUnreadCount, useChecklist } from '../lib/useSupabase';
 import { GroupType, ListType, UserRoles } from '../lib/useSupabase/types';
 
 import { TransitionGroup } from 'react-transition-group';
 import Snowfall from 'react-snowfall';
-import { Archive, ChevronDown, ChevronUp, CircleHelp, ClipboardList, LogOut, Menu, Monitor, Moon, Newspaper, Podcast, Settings, ShoppingCart, Sun, Trash2, Users, X } from 'lucide-react';
+import { Archive, ChevronDown, ChevronUp, CircleHelp, ClipboardList, LogOut, Menu, Newspaper, Podcast, Settings, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 
 import Notifications from './Notifications';
-import { TourSkipButton } from './TourTooltip';
+import GettingStartedChecklist from './onboarding/GettingStartedChecklist';
+import { ProgressRing } from './onboarding/ProgressRing';
+import WelcomeDialog from './onboarding/WelcomeDialog';
 import { GiftIcon } from './SvgIcons';
 import { useGetGroups } from '../lib/useSupabase/hooks/useGroup';
 import { useGetSupportConfigured } from '../lib/useSupabase/hooks/useSupport';
 
 import { cn, useMediaQuery } from '../lib/utils';
-import { useTheme, type ThemePreference } from './theme/ThemeProvider';
-import { TourHint } from './ui/tour-hint';
+import { ThemePicker } from './theme/ThemePicker';
 import { Collapse } from './ui/collapse';
 import { Chip } from './ui/chip';
 import { NotificationBadge } from './ui/notification-badge';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { UserAvatar } from './ui/avatar';
 import { Spinner } from './ui/spinner';
 import { Separator } from './ui/separator';
@@ -57,6 +44,59 @@ function navRowClasses(selected: boolean, drawerOpen: boolean) {
 		'[&_svg]:size-5 [&_svg]:shrink-0',
 		selected ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
 		!drawerOpen && 'justify-center px-0',
+	);
+}
+
+/**
+ * "Getting started" row with a progress ring. On the desktop sidebar it opens
+ * the checklist in a popover, so it's reachable from any page; in the mobile
+ * drawer it links to the Items page, where the full checklist card lives.
+ */
+function ChecklistNavRow({ expanded, inDrawer }: { expanded: boolean; inDrawer: boolean }) {
+	const { visible, isLoading, doneCount, total } = useChecklist();
+	const [open, setOpen] = React.useState(false);
+
+	if (!visible || isLoading) return null;
+
+	const label = `Getting started, ${doneCount} of ${total} done`;
+	const content = (
+		<>
+			<ProgressRing value={doneCount} max={total} />
+			{expanded && (
+				<>
+					<span className='flex-1 truncate text-left'>Getting started</span>
+					<span className='text-xs tabular-nums'>
+						{doneCount}/{total}
+					</span>
+				</>
+			)}
+		</>
+	);
+
+	return (
+		<>
+			<nav className='flex flex-col gap-0.5 px-2'>
+				{inDrawer ? (
+					<Link to='/items' aria-label={label} className={navRowClasses(false, true)}>
+						{content}
+					</Link>
+				) : (
+					<Popover open={open} onOpenChange={setOpen}>
+						<SimpleTooltip title={expanded ? undefined : 'Getting started'} side='right'>
+							<PopoverTrigger asChild>
+								<button type='button' aria-label={label} className={cn(navRowClasses(open, expanded), 'w-full cursor-pointer')}>
+									{content}
+								</button>
+							</PopoverTrigger>
+						</SimpleTooltip>
+						<PopoverContent side='right' align='end' sideOffset={12} className='w-96 max-w-[calc(100vw-2rem)] p-0'>
+							<GettingStartedChecklist variant='compact' onNavigate={() => setOpen(false)} />
+						</PopoverContent>
+					</Popover>
+				)}
+			</nav>
+			<Separator className='my-2' />
+		</>
 	);
 }
 
@@ -109,36 +149,6 @@ function renderListItem({ list, location }: RenderListItemOptions) {
 	);
 }
 
-function ThemeToggleRow() {
-	const { theme, setTheme } = useTheme();
-
-	const options: { value: ThemePreference; icon: React.ReactNode; label: string }[] = [
-		{ value: 'light', icon: <Sun className='size-4' />, label: 'Light' },
-		{ value: 'dark', icon: <Moon className='size-4' />, label: 'Dark' },
-		{ value: 'system', icon: <Monitor className='size-4' />, label: 'System' },
-	];
-
-	return (
-		<div className='flex items-center gap-1 px-2 pb-1.5'>
-			{options.map((option) => (
-				<button
-					key={option.value}
-					type='button'
-					title={option.label}
-					onClick={() => setTheme(option.value)}
-					className={cn(
-						'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors [&_svg]:shrink-0',
-						theme === option.value ? 'border-primary/30 bg-primary/10 text-primary' : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
-					)}
-				>
-					{option.icon}
-					{option.label}
-				</button>
-			))}
-		</div>
-	);
-}
-
 const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => {
 	const { enqueueSnackbar, closeSnackbar } = useSnackbar();
 	const navigate = useNavigate();
@@ -154,82 +164,6 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 	// the Feed is on unless the user explicitly turned it off in Settings
 	const feedEnabled = profile?.enable_feed !== false;
 	const { data: feedUnread = 0 } = useFeedUnreadCount(feedEnabled);
-
-	//
-	// user tour
-	const { data: tour } = useGetTour();
-	const updateTour = useUpdateTour();
-	const activeTourLeg = useActiveTourLeg();
-	const [tourStart, setTourStart] = React.useState<boolean>(false);
-
-	React.useEffect(() => {
-		setTimeout(() => {
-			setTourStart(true);
-		}, 1500);
-	}, []);
-
-	const handleSkipGroupTour = () => {
-		updateTour.mutateAsync(SKIP_GROUP_TOUR);
-	};
-
-	const tourGroupNav = () => {
-		return (
-			<div className='flex flex-col gap-1'>
-				<p className='text-base font-semibold'>{groups?.filter((g) => !g.my_membership[0].invite).length !== 0 ? "Let's explore groups!" : "Let's create a group!"}</p>
-				<p>Groups are how your items reach your friends and family.</p>
-
-				<div className='mt-1 flex justify-end'>
-					<TourSkipButton onClick={handleSkipGroupTour} loading={updateTour.isLoading}>
-						Skip Group Tour
-					</TourSkipButton>
-				</div>
-			</div>
-		);
-	};
-
-	const handleSkipListTour = () => {
-		updateTour.mutateAsync(SKIP_LIST_TOUR);
-	};
-
-	// Kept short on purpose - the Lists page opens with the full explanation.
-	const tourListNav = () => {
-		return (
-			<div className='flex flex-col gap-1'>
-				<p className='text-base font-semibold'>Lists are on!</p>
-				<p>Open Lists to choose who sees which items.</p>
-
-				<div className='mt-1 flex justify-end'>
-					<TourSkipButton onClick={handleSkipListTour} loading={updateTour.isLoading}>
-						Skip List Tour
-					</TourSkipButton>
-				</div>
-			</div>
-		);
-	};
-
-	const handleSkipShoppingTour = () => {
-		updateTour.mutateAsync(SKIP_SHOPPING_TOUR);
-	};
-
-	const tourShoppingNav = () => {
-		return (
-			<div className='flex flex-col gap-1'>
-				<p className='text-base font-semibold'>Last stop: your shopping list</p>
-				<p>Every item you mark as planned or purchased collects here, ready for when you're actually out buying gifts.</p>
-
-				<div className='mt-1 flex justify-end'>
-					<TourSkipButton onClick={handleSkipShoppingTour} loading={updateTour.isLoading}>
-						Skip Shopping Tour
-					</TourSkipButton>
-				</div>
-			</div>
-		);
-	};
-
-	const groupNavHint =
-		activeTourLeg === 'group' && tourStart && groupTourProgress(tour ?? {}, false) === 'group_nav' && groups?.filter((g) => g.my_membership[0].invite).length === 0 && location.hash === '';
-	const listNavHint = activeTourLeg === 'list' && tourStart && listTourProgress(tour ?? {}) === 'list_tour_start' && location.hash === '';
-	const shoppingNavHint = activeTourLeg === 'shopping' && tourStart && shoppingTourProgress(tour ?? {}) === 'shopping_nav' && location.hash === '';
 
 	React.useEffect(() => {
 		client
@@ -297,8 +231,8 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 	})();
 
 	// Sidebar contents, shared by the desktop <aside> and the mobile drawer.
-	// `expanded` shows labels / pinned sub-items; tour hints only anchor to the desktop copy.
-	const renderSidebarNav = (expanded: boolean, showTourHints: boolean) => (
+	// `expanded` shows labels / pinned sub-items; `inDrawer` is the mobile slide-in copy.
+	const renderSidebarNav = (expanded: boolean, inDrawer: boolean) => (
 		<>
 			<nav className='flex flex-col gap-0.5 px-2'>
 				{feedEnabled && (
@@ -318,22 +252,10 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 				{profile?.enable_lists && lists && (
 					<>
 						<div className='flex items-center'>
-							<TourHint title={tourListNav()} placement='right-start' open={showTourHints && isDesktop && listNavHint}>
-								<Link
-									to='/lists'
-									className={cn(navRowClasses(!!listsSelected, expanded), 'min-w-0 flex-1')}
-									onClick={() => {
-										if (!tour?.list_nav) {
-											updateTour.mutateAsync({
-												list_nav: true,
-											});
-										}
-									}}
-								>
-									<ClipboardList />
-									{expanded && <span className='truncate'>Lists</span>}
-								</Link>
-							</TourHint>
+							<Link to='/lists' className={cn(navRowClasses(!!listsSelected, expanded), 'min-w-0 flex-1')}>
+								<ClipboardList />
+								{expanded && <span className='truncate'>Lists</span>}
+							</Link>
 							{expanded && pinnedLists.length > 0 && (
 								<button
 									type='button'
@@ -362,22 +284,10 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 				)}
 
 				<div className='flex items-center'>
-					<TourHint title={tourGroupNav()} placement='right-start' open={showTourHints && isDesktop && groupNavHint}>
-						<Link
-							to='/groups'
-							className={cn(navRowClasses(!!groupsSelected, expanded), 'min-w-0 flex-1')}
-							onClick={() => {
-								if (!tour?.group_nav) {
-									updateTour.mutateAsync({
-										group_nav: true,
-									});
-								}
-							}}
-						>
-							<Users />
-							{expanded && <span className='truncate'>Groups</span>}
-						</Link>
-					</TourHint>
+					<Link to='/groups' className={cn(navRowClasses(!!groupsSelected, expanded), 'min-w-0 flex-1')}>
+						<Users />
+						{expanded && <span className='truncate'>Groups</span>}
+					</Link>
 					{expanded && pinnedGroups.length > 0 && (
 						<button
 							type='button'
@@ -405,22 +315,10 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			<Separator className='my-2' />
 
 			<nav className='flex flex-col gap-0.5 px-2'>
-				<TourHint title={tourShoppingNav()} placement='right-start' open={showTourHints && isDesktop && shoppingNavHint}>
-					<Link
-						to='/shopping'
-						className={navRowClasses(location.pathname === '/shopping', expanded)}
-						onClick={() => {
-							if (!tour?.shopping_nav) {
-								updateTour.mutateAsync({
-									shopping_nav: true,
-								});
-							}
-						}}
-					>
-						<ShoppingCart />
-						{expanded && <span className='truncate'>Shopping List</span>}
-					</Link>
-				</TourHint>
+				<Link to='/shopping' className={navRowClasses(location.pathname === '/shopping', expanded)}>
+					<ShoppingCart />
+					{expanded && <span className='truncate'>Shopping List</span>}
+				</Link>
 			</nav>
 
 			{(profile?.enable_archive || profile?.enable_trash) && (
@@ -444,6 +342,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			)}
 
 			<div className='mt-auto flex flex-col pb-2'>
+				<ChecklistNavRow expanded={expanded} inDrawer={inDrawer} />
 				{supportConfigured && (
 					<>
 						<nav className='flex flex-col gap-0.5 px-2'>
@@ -539,7 +438,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align='end' sideOffset={8} className='w-64'>
 							<DropdownMenuLabel className='text-xs font-normal text-muted-foreground'>Theme</DropdownMenuLabel>
-							<ThemeToggleRow />
+							<ThemePicker className='px-2 pb-1.5' />
 							<DropdownMenuSeparator />
 
 							<DropdownMenuItem asChild className='md:hidden'>
@@ -582,7 +481,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 					drawerOpen ? SIDEBAR_OPEN : SIDEBAR_CLOSED,
 				)}
 			>
-				{renderSidebarNav(drawerOpen, true)}
+				{renderSidebarNav(drawerOpen, false)}
 			</aside>
 
 			{/* -------------------------------- Main -------------------------------- */}
@@ -610,7 +509,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 							<SheetTitle className='text-lg leading-normal'>Giftamizer</SheetTitle>
 						</div>
 					</div>
-					<div className='flex flex-1 flex-col overflow-x-hidden overflow-y-auto pt-2 whitespace-nowrap'>{renderSidebarNav(true, false)}</div>
+					<div className='flex flex-1 flex-col overflow-x-hidden overflow-y-auto pt-2 whitespace-nowrap'>{renderSidebarNav(true, true)}</div>
 				</SheetContent>
 			</Sheet>
 
@@ -646,70 +545,45 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 				</button>
 
 				{profile?.enable_lists && (
-					<TourHint title={tourListNav()} placement='top' open={!isDesktop && listNavHint}>
-						<button
-							type='button'
-							onClick={() => {
-								if (!tour?.list_nav) {
-									updateTour.mutateAsync({
-										list_nav: true,
-									});
-								}
-								navigate('/lists');
-							}}
-							className={cn(
-								'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors [&_svg]:size-5',
-								mobileNavValue === 1 ? 'text-primary' : 'text-muted-foreground',
-							)}
-						>
-							<ClipboardList />
-							Lists
-						</button>
-					</TourHint>
+					<button
+						type='button'
+						onClick={() => navigate('/lists')}
+						className={cn(
+							'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors [&_svg]:size-5',
+							mobileNavValue === 1 ? 'text-primary' : 'text-muted-foreground',
+						)}
+					>
+						<ClipboardList />
+						Lists
+					</button>
 				)}
 
-				<TourHint title={tourGroupNav()} placement='top' open={!isDesktop && groupNavHint}>
-					<button
-						type='button'
-						onClick={() => {
-							if (!tour?.group_nav) {
-								updateTour.mutateAsync({
-									group_nav: true,
-								});
-							}
-							navigate('/groups');
-						}}
-						className={cn(
-							'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors [&_svg]:size-5',
-							mobileNavValue === 2 ? 'text-primary' : 'text-muted-foreground',
-						)}
-					>
-						<Users />
-						Groups
-					</button>
-				</TourHint>
+				<button
+					type='button'
+					onClick={() => navigate('/groups')}
+					className={cn(
+						'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors [&_svg]:size-5',
+						mobileNavValue === 2 ? 'text-primary' : 'text-muted-foreground',
+					)}
+				>
+					<Users />
+					Groups
+				</button>
 
-				<TourHint title={tourShoppingNav()} placement='top' open={!isDesktop && shoppingNavHint}>
-					<button
-						type='button'
-						onClick={() => {
-							if (!tour?.shopping_nav) {
-								updateTour.mutateAsync({
-									shopping_nav: true,
-								});
-							}
-							navigate('/shopping');
-						}}
-						className={cn(
-							'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors [&_svg]:size-5',
-							mobileNavValue === 3 ? 'text-primary' : 'text-muted-foreground',
-						)}
-					>
-						<ShoppingCart />
-						Shopping
-					</button>
-				</TourHint>
+				<button
+					type='button'
+					onClick={() => navigate('/shopping')}
+					className={cn(
+						'flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors [&_svg]:size-5',
+						mobileNavValue === 3 ? 'text-primary' : 'text-muted-foreground',
+					)}
+				>
+					<ShoppingCart />
+					Shopping
+				</button>
 			</nav>
+
+			<WelcomeDialog />
 		</div>
 	);
 };

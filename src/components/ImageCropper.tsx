@@ -22,12 +22,11 @@ type ImageCropperProps = {
 	autoCropArea?: number;
 	square?: boolean;
 	importedImage?: string | undefined;
-	tour_element?: string;
 	/** Overrides the trigger button's sizing classes (default is a fixed 196px square). */
 	className?: string;
 };
 
-export default function ImageCropper({ value, onChange, onClick, onClose, disabled, aspectRatio, autoCropArea, square, importedImage, tour_element, className }: ImageCropperProps) {
+export default function ImageCropper({ value, onChange, onClick, onClose, disabled, aspectRatio, autoCropArea, square, importedImage, className }: ImageCropperProps) {
 	const cropperRef = React.useRef(null);
 
 	const isMobile = useMediaQuery('(max-width: 599.95px)');
@@ -120,7 +119,6 @@ export default function ImageCropper({ value, onChange, onClick, onClose, disabl
 		<>
 			<button
 				type='button'
-				{...({ 'tour-element': tour_element ?? undefined } as object)}
 				onClick={handleOpen}
 				disabled={disabled}
 				className={cn(

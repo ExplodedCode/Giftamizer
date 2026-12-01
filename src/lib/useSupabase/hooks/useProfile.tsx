@@ -145,3 +145,69 @@ export const useUpdateProfile = () => {
 		},
 	);
 };
+
+export type ProfileFeatures = Partial<Pick<ProfileType, 'enable_lists' | 'enable_archive' | 'enable_trash'>>;
+
+/**
+ * Writes only the given feature switches - unlike useUpdateProfile, which PATCHes
+ * the whole row (and treats a missing image as "photo removed").
+ */
+export const useUpdateProfileFeatures = () => {
+	const queryClient = useQueryClient();
+	const { client, user } = useSupabase();
+
+	const { refetch } = useGetItems();
+
+	return useMutation(
+		async (features: ProfileFeatures): Promise<ProfileFeatures> => {
+			const { error } = await client.from('profiles').update(features).eq('user_id', user.id);
+			if (error) throw error;
+
+			return features;
+		},
+		{
+			onSuccess: (features) => {
+				ReactGA.event({
+					category: 'profile',
+					action: 'Update Profile Features',
+				});
+
+				// Turning Archive/Trash off restores those items (a DB trigger), and Lists changes how items load
+				refetch();
+				queryClient.setQueryData<ProfileType | undefined>(QUERY_KEY, (prev) => (prev ? { ...prev, ...features } : prev));
+			},
+		},
+	);
+};
+
+/** Uploads a new profile photo (a cropped `data:` URL) without touching any other profile field. */
+export const useUpdateAvatar = () => {
+	const queryClient = useQueryClient();
+	const { client, user } = useSupabase();
+
+	return useMutation(
+		async (dataUrl: string): Promise<string> => {
+			const { error: imageError } = await client.storage.from('avatars').upload(`${user.id}`, await dataUrlToFile(dataUrl, 'avatar'), {
+				cacheControl: '3600',
+				upsert: true,
+			});
+			if (imageError) throw imageError;
+
+			// bump the token so other clients re-sign the URL (it also drives the Feed's "updated their photo" event)
+			const avatar_token = Date.now();
+			const { error } = await client.from('profiles').update({ avatar_token }).eq('user_id', user.id);
+			if (error) throw error;
+
+			queryClient.setQueryData<ProfileType | undefined>(QUERY_KEY, (prev) => (prev ? { ...prev, avatar_token, image: dataUrl } : prev));
+			return dataUrl;
+		},
+		{
+			onSuccess: () => {
+				ReactGA.event({
+					category: 'profile',
+					action: 'Update Avatar',
+				});
+			},
+		},
+	);
+};

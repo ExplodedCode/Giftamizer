@@ -12,9 +12,8 @@ type GroupSelectorProps = {
 
 export default function GroupSelector({ groups, value, onChange, disabled }: GroupSelectorProps) {
 	return (
-		<FormField label='Groups'>
+		<FormField label='Groups' helperText='Everyone in these groups can see the items on this list. Leave it empty to keep the list private.'>
 			<MultiCombobox<Omit<GroupType, 'image_token' | 'my_membership'>>
-				tourElement='list_group_assign'
 				value={(value as Omit<GroupType, 'image_token' | 'my_membership'>[]) ?? []}
 				onChange={(v) => {
 					if (onChange) onChange(v);

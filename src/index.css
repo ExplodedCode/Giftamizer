@@ -191,3 +191,35 @@ body {
 		transform: translate(1px, -2px) rotate(-1deg);
 	}
 }
+
+/* One-shot celebration burst (components/onboarding/Confetti.tsx). Each piece
+   flies out to (--confetti-x, --confetti-y), then drops and fades. */
+.confetti-piece {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 8px;
+	height: 12px;
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.confetti-piece {
+		animation: confetti-burst 1.4s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+	}
+}
+
+@keyframes confetti-burst {
+	0% {
+		opacity: 1;
+		transform: translate(-50%, -50%) scale(0.6) rotate(0deg);
+	}
+	60% {
+		opacity: 1;
+		transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y))) scale(1) rotate(var(--confetti-r));
+	}
+	100% {
+		opacity: 0;
+		transform: translate(calc(-50% + var(--confetti-x)), calc(-50% + var(--confetti-y) + 60px)) scale(0.9) rotate(var(--confetti-r));
+	}
+}

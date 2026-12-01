@@ -77,7 +77,6 @@ export default function UserSearch(props: UserSearchProps) {
 	return (
 		<FormField label='Add people'>
 			<MultiCombobox<Profile>
-				tourElement='group_settings_add_people'
 				disabled={props.disabled}
 				value={props.selectedInviteUsers}
 				onChange={(newValue) => {

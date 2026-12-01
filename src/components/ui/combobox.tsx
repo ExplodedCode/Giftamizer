@@ -34,8 +34,6 @@ type ComboboxBaseProps<T> = {
 	disabled?: boolean;
 	className?: string;
 	id?: string;
-	/** Forwarded as the tour-element DOM attribute for the guided tour. */
-	tourElement?: string;
 };
 
 function defaultFilter<T>(options: T[], input: string, getLabel: (o: T) => string): T[] {
@@ -134,12 +132,12 @@ type SingleComboboxProps<T> = ComboboxBaseProps<T> & {
 
 function Combobox<T>({ value, onChange, ...props }: SingleComboboxProps<T>) {
 	const [open, setOpen] = React.useState(false);
-	const { getOptionKey, getOptionLabel, placeholder, disabled, className, id, tourElement } = props;
+	const { getOptionKey, getOptionLabel, placeholder, disabled, className, id } = props;
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
-				<button type='button' role='combobox' aria-expanded={open} id={id} disabled={disabled} className={cn(triggerClasses, className)} {...({ 'tour-element': tourElement } as object)}>
+				<button type='button' role='combobox' aria-expanded={open} id={id} disabled={disabled} className={cn(triggerClasses, className)}>
 					<span className={cn('truncate', !value && 'text-muted-foreground')}>{value ? getOptionLabel(value) : placeholder ?? 'Select...'}</span>
 					<ChevronsUpDown className='size-4 shrink-0 opacity-50' />
 				</button>
@@ -167,7 +165,7 @@ type MultiComboboxProps<T> = ComboboxBaseProps<T> & {
 
 function MultiCombobox<T>({ value, onChange, renderChipIcon, chipVariant = 'default', ...props }: MultiComboboxProps<T>) {
 	const [open, setOpen] = React.useState(false);
-	const { getOptionKey, getOptionLabel, placeholder, disabled, className, id, tourElement } = props;
+	const { getOptionKey, getOptionLabel, placeholder, disabled, className, id } = props;
 
 	const toggle = (option: T) => {
 		const key = getOptionKey(option);
@@ -178,7 +176,7 @@ function MultiCombobox<T>({ value, onChange, renderChipIcon, chipVariant = 'defa
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
-				<button type='button' role='combobox' aria-expanded={open} id={id} disabled={disabled} className={cn(triggerClasses, 'h-auto', className)} {...({ 'tour-element': tourElement } as object)}>
+				<button type='button' role='combobox' aria-expanded={open} id={id} disabled={disabled} className={cn(triggerClasses, 'h-auto', className)}>
 					{value.length > 0 ? (
 						<span className='flex flex-1 flex-wrap items-center gap-1'>
 							{value.map((option) => (
