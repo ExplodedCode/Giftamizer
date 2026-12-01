@@ -253,6 +253,28 @@ export interface Profile {
 	image?: string;
 }
 
+/** "Request my data" exports (Settings > Privacy), from public.data_exports. */
+export type DataExportStatus = 'processing' | 'ready' | 'failed';
+
+export interface DataExportFile {
+	/** Storage path in the `exports` bucket: {user_id}/{export_id}/part-N.zip */
+	path: string;
+	size: number;
+}
+
+export interface DataExportType {
+	id: string;
+	user_id: string;
+	status: DataExportStatus;
+	/** One entry per ZIP part. Big exports are split into parts of at most 45 MB. */
+	files: DataExportFile[];
+	total_size: number | null;
+	error: string | null;
+	created_at: string;
+	completed_at: string | null;
+	expires_at: string;
+}
+
 export interface NotificationType {
 	id: string;
 	user_id: string;
