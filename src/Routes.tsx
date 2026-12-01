@@ -48,6 +48,12 @@ export default function AppRoutes() {
 		ReactGA.send({ hitType: 'pageview', page: `${window.location.pathname}${window.location.search}` });
 	}, []);
 
+	// Reset scroll when the page path changes. Hash changes (used for dialogs)
+	// and query-string changes intentionally keep the current scroll position.
+	React.useEffect(() => {
+		window.scrollTo(0, 0);
+	}, [location.pathname]);
+
 	React.useEffect(() => {
 		if (location.hash.startsWith('#message=')) {
 			// decodeURI(location.hash);
