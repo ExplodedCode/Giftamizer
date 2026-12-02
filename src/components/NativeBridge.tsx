@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { PushNotifications } from '@capacitor/push-notifications';
 import { CapacitorShareTarget } from '@capgo/capacitor-share-target';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -106,69 +105,81 @@ export default function NativeBridge({ onLongResume }: { onLongResume: () => voi
 		};
 	}, []);
 
-	// Push notifications: register this phone's token for whoever is signed in, and open the right
-	// screen when a notification is tapped. Without Firebase/APNs set up, registration just fails quietly.
+	// Push notifications: register this phone's FCM token for whoever is signed in, and open the right
+	// screen when a notification is tapped. Without Firebase set up, registration just fails quietly.
+	// Loaded on demand so the website never downloads the Firebase SDK.
 	React.useEffect(() => {
 		if (!isNative) return;
 
-		const handles: Promise<{ remove: () => Promise<void> }>[] = [];
-		let token: string | null = null;
+		let cancelled = false;
+		let cleanup = () => {};
 
-		const save = async () => {
-			if (!token) return;
-			const { data } = await supabase.auth.getSession();
-			if (!data.session) return;
-			// the app is the only caller; register_device_token (0023) moves the token to the current user
-			const { error } = await (supabase as any).rpc('register_device_token', { _token: token, _platform: platform });
-			if (error) console.error('register_device_token', error);
-		};
+		(async () => {
+			const { FirebaseMessaging } = await import('@capacitor-firebase/messaging');
+			if (cancelled) return;
 
-		handles.push(
-			PushNotifications.addListener('registration', ({ value }) => {
-				token = value;
-				save();
-			}),
-			PushNotifications.addListener('registrationError', (error) => console.error('push registration', error)),
-			// Tapped notification: same destinations as the in-app notification list (Notifications.tsx).
-			PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
-				const action = String(notification.data?.action ?? '');
-				if (action.startsWith('openGroup_')) latest.current.navigate('/groups/' + action.split('_')[1]);
-				else if (action === 'openDataExport') latest.current.navigate('/account#privacy');
-			}),
-			// Showing it while the app is open is the in-app notification's job (realtime), so nothing to do here.
-			PushNotifications.addListener('pushNotificationReceived', () => {})
-		);
+			let token: string | null = null;
 
-		const register = async () => {
-			try {
-				let { receive } = await PushNotifications.checkPermissions();
-				if (receive === 'prompt') ({ receive } = await PushNotifications.requestPermissions());
-				if (receive === 'granted') await PushNotifications.register();
-			} catch (error) {
-				console.error('push setup', error);
-			}
-		};
+			const save = async () => {
+				if (!token) return;
+				const { data } = await supabase.auth.getSession();
+				if (!data.session) return;
+				// register_device_token (0023) moves the token to whoever is signed in now
+				const { error } = await (supabase as any).rpc('register_device_token', { _token: token, _platform: platform });
+				if (error) console.error('register_device_token', error);
+			};
 
-		const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-			if (event === 'SIGNED_IN' && session) {
-				// a new person on this phone: take the token over, or ask for permission the first time
-				if (token) save();
-				else register();
-			}
-			if (event === 'SIGNED_OUT') {
-				// stop pushing the last person's notifications to this phone
-				const old = token;
-				token = null;
-				if (old) PushNotifications.unregister().catch(() => {});
-			}
-		});
-		supabase.auth.getSession().then(({ data }) => {
-			if (data.session) register();
-		});
+			const register = async () => {
+				try {
+					let { receive } = await FirebaseMessaging.checkPermissions();
+					if (receive === 'prompt') ({ receive } = await FirebaseMessaging.requestPermissions());
+					if (receive !== 'granted') return;
+					token = (await FirebaseMessaging.getToken()).token;
+					await save();
+				} catch (error) {
+					console.error('push setup', error);
+				}
+			};
+
+			const handles = [
+				// FCM rotates tokens now and then
+				FirebaseMessaging.addListener('tokenReceived', ({ token: next }) => {
+					token = next;
+					save();
+				}),
+				// Tapped notification: same destinations as the in-app notification list (Notifications.tsx).
+				FirebaseMessaging.addListener('notificationActionPerformed', ({ notification }) => {
+					const action = String((notification.data as { action?: string } | undefined)?.action ?? '');
+					if (action.startsWith('openGroup_')) latest.current.navigate('/groups/' + action.split('_')[1]);
+					else if (action === 'openDataExport') latest.current.navigate('/account#privacy');
+				}),
+			];
+
+			const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+				if (event === 'SIGNED_IN' && session) {
+					if (token) save();
+					else register();
+				}
+				if (event === 'SIGNED_OUT' && token) {
+					// stop pushing the last person's notifications to this phone
+					token = null;
+					FirebaseMessaging.deleteToken().catch(() => {});
+				}
+			});
+			supabase.auth.getSession().then(({ data }) => {
+				if (data.session) register();
+			});
+
+			cleanup = () => {
+				sub.subscription.unsubscribe();
+				handles.forEach((h) => h.then((l) => l.remove()));
+			};
+			if (cancelled) cleanup();
+		})();
 
 		return () => {
-			sub.subscription.unsubscribe();
-			handles.forEach((h) => h.then((l) => l.remove()));
+			cancelled = true;
+			cleanup();
 		};
 	}, []);
 

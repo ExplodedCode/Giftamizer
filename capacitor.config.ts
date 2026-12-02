@@ -9,6 +9,12 @@ const config: CapacitorConfig = {
 		// let the web layout handle the notch and home indicator (env(safe-area-inset-*))
 		contentInset: 'never',
 	},
+	experimental: {
+		ios: {
+			// avoids a Swift Package Manager name clash with the Firebase SDK (capawesome-team/capacitor-firebase#959)
+			spm: { packageOptions: { '@capacitor-firebase/messaging': { symlink: true } } },
+		},
+	},
 	plugins: {
 		SystemBars: {
 			// Android: draw edge to edge and publish the insets as --safe-area-inset-* for index.css

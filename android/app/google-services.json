@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "970347805218",
+    "project_id": "giftamizer-app",
+    "storage_bucket": "giftamizer-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:970347805218:android:42422af689e6e552e8687b",
+        "android_client_info": {
+          "package_name": "com.giftamizer.giftamizer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAswTIom5fNa6K5aecuIDW23omB5bbaIUg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
