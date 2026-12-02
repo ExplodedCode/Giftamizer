@@ -22,6 +22,25 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Sign-in returning from the system browser (NATIVE_REDIRECT in src/lib/platform.ts) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.giftamizer.giftamizer" android:host="auth" />
+            </intent-filter>
+
+            <!-- App Links: these giftamizer.com URLs open the app. Needs /.well-known/assetlinks.json on the site. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="giftamizer.com" />
+                <data android:pathPrefix="/recover" />
+                <data android:pathPrefix="/group-invite" />
+                <data android:pathPrefix="/signin" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -38,4 +57,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+: asks before showing push notifications -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
