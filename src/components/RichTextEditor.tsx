@@ -12,6 +12,10 @@ import { uploadImage } from '../lib/imgbb';
 import { enqueueSnackbar } from '../lib/snackbar';
 import { cn } from '../lib/utils';
 import { SimpleTooltip } from './ui/tooltip';
+import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
+import { FormField } from './ui/form-field';
+import { Input } from './ui/input';
 
 type RichTextEditorProps = {
 	placeholder?: string;
@@ -28,6 +32,7 @@ type RichTextEditorProps = {
  */
 export default function RichTextEditor({ placeholder = 'Description...', onChangeMarkdown, className }: RichTextEditorProps) {
 	const [uploading, setUploading] = React.useState(false);
+	const [linkDialog, setLinkDialog] = React.useState<{ open: boolean; value: string }>({ open: false, value: '' });
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 
 	const insertImage = React.useCallback(
@@ -109,17 +114,15 @@ export default function RichTextEditor({ placeholder = 'Description...', onChang
 
 	if (!editor) return null;
 
-	const setLink = () => {
-		const previous = editor.getAttributes('link').href;
-		const url = window.prompt('Link URL', previous ?? 'https://');
+	const openLinkDialog = () => setLinkDialog({ open: true, value: editor.getAttributes('link').href ?? 'https://' });
 
-		if (url === null) return;
-		if (url === '') {
-			editor.chain().focus().extendMarkRange('link').unsetLink().run();
-			return;
-		}
+	const applyLink = () => {
+		const url = linkDialog.value.trim();
+		setLinkDialog({ open: false, value: '' });
 
-		editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+		// an empty address removes the link
+		if (url === '') editor.chain().focus().extendMarkRange('link').unsetLink().run();
+		else editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
 	};
 
 	const toolbarButton = (title: string, active: boolean, onClick: () => void, icon: React.ReactNode, disabled = false) => (
@@ -159,7 +162,7 @@ export default function RichTextEditor({ placeholder = 'Description...', onChang
 
 				<div className='mx-1 h-5 w-px bg-border' />
 
-				{toolbarButton('Link', editorState?.link ?? false, setLink, <Link2 />)}
+				{toolbarButton('Link', editorState?.link ?? false, openLinkDialog, <Link2 />)}
 				{toolbarButton('Upload Image', false, () => fileInputRef.current?.click(), uploading ? <Loader2 className='animate-spin' /> : <ImagePlus />, uploading)}
 
 				<input
@@ -188,6 +191,35 @@ export default function RichTextEditor({ placeholder = 'Description...', onChang
 					'[&_.tiptap_p.is-editor-empty:first-child]:before:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child]:before:float-left [&_.tiptap_p.is-editor-empty:first-child]:before:h-0 [&_.tiptap_p.is-editor-empty:first-child]:before:text-muted-foreground [&_.tiptap_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]'
 				)}
 			/>
+
+			<Dialog open={linkDialog.open} onOpenChange={(open) => !open && setLinkDialog({ open: false, value: '' })}>
+				<DialogContent size='sm'>
+					<DialogHeader>
+						<DialogTitle>Link</DialogTitle>
+						<DialogDescription>Where should the link go? Leave it empty to remove the link.</DialogDescription>
+					</DialogHeader>
+
+					<FormField label='Link URL'>
+						<Input
+							autoFocus
+							type='url'
+							inputMode='url'
+							value={linkDialog.value}
+							onChange={(e) => setLinkDialog({ open: true, value: e.target.value })}
+							onKeyDown={(e) => {
+								if (e.key === 'Enter') applyLink();
+							}}
+						/>
+					</FormField>
+
+					<DialogFooter>
+						<Button variant='ghost' onClick={() => setLinkDialog({ open: false, value: '' })}>
+							Cancel
+						</Button>
+						<Button onClick={applyLink}>Apply</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }
