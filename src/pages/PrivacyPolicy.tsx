@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import Copyright from './Copyright';
 import { GiftIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
+import { externalLinkProps } from '../lib/externalLink';
 
 function PrivacyPolicy() {
 	return (
@@ -44,7 +45,7 @@ function PrivacyPolicy() {
 					<p>The app does use third party services that may collect information used to identify you.</p> <p>Link to privacy policy of third party service providers used by the app</p>
 					<ul>
 						<li>
-							<a href='https://www.google.com/policies/privacy/' target='_blank' rel='noopener noreferrer'>
+							<a {...externalLinkProps('https://www.google.com/policies/privacy/')}>
 								Google
 							</a>
 						</li>

@@ -19,6 +19,7 @@ import { Dialog, DialogContent } from './ui/dialog';
 import { Skeleton } from './ui/skeleton';
 import { SimpleTooltip } from './ui/tooltip';
 import { UserAvatar } from './ui/avatar';
+import { externalLinkProps } from '../lib/externalLink';
 
 export type ItemCardProps = {
 	index: number;
@@ -71,9 +72,7 @@ export default function ItemCard({ index, item, editable, showStatus, overlay }:
 	const linkButtons = item.links?.map((link, i) => (
 		<a
 			key={`${item.id}-link-${i}`}
-			href={StandardizeURL(link)}
-			target='_blank'
-			rel='noreferrer'
+			{...externalLinkProps(StandardizeURL(link))}
 			draggable={false}
 			className='inline-flex h-8 max-w-48 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 		>

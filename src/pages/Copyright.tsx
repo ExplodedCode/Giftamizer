@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 
+import { externalLinkProps } from '../lib/externalLink';
+
 export default function Copyright() {
 	return (
 		<footer className='flex flex-col items-center gap-2 py-6 text-sm text-muted-foreground'>
@@ -21,7 +23,7 @@ export default function Copyright() {
 					Policy
 				</Link>
 				{'-'}
-				<a href='https://github.com/ExplodedCode/Giftamizer/issues' target='_blank' rel='noreferrer' className='transition-colors hover:text-foreground'>
+				<a {...externalLinkProps('https://github.com/ExplodedCode/Giftamizer/issues')} className='transition-colors hover:text-foreground'>
 					Support
 				</a>
 			</p>
