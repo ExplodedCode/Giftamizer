@@ -20,7 +20,7 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
 				data-slot='sheet-content'
 				aria-describedby={undefined}
 				className={cn(
-					'fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar shadow-lg outline-none',
+					'fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar pt-[var(--sat)] pb-[var(--sab)] pl-[var(--sal)] shadow-lg outline-none',
 					'data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=open]:duration-200 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-150',
 					className
 				)}

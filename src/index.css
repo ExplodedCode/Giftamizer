@@ -126,6 +126,21 @@ body {
 	overflow: overlay;
 }
 
+/* Notch, status bar, home indicator. The app (Capacitor SystemBars, insetsHandling: 'css') sets
+   --safe-area-inset-* on Android; iOS and browsers provide env(). Both are 0 on a plain website. */
+:root {
+	--sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+	--sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+	--sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+	--sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+/* No rubber-band scrolling past the ends, and no double-tap-zoom delay. */
+html {
+	overscroll-behavior: none;
+	touch-action: manipulation;
+}
+
 /* --- Global styles migrated from public/index.html (behavior-preserving) --- */
 
 ::-webkit-scrollbar {
