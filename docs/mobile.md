@@ -52,7 +52,11 @@ Needed before it works:
 
 1. Android: a Firebase project with the Android app added, `google-services.json` in `android/app/`.
 2. Backend: the Firebase service-account JSON in `FCM_SERVICE_ACCOUNT`.
-3. iOS: an APNs key (`.p8`, Key ID) uploaded to Firebase, **and** the Firebase iOS SDK in the app. `@capacitor/push-notifications` hands JavaScript the raw APNs token on iOS, while FCM only accepts FCM tokens, so iOS needs either the Firebase `Messaging` pod/package wired in `AppDelegate.swift` (the plugin README has the steps) or the push function sending to APNs directly. Not done yet.
+3. iOS: add the iOS app (`com.giftamizer.giftamizer`) in Firebase, put `GoogleService-Info.plist` in `ios/App/App/`, upload the APNs key (Project settings > Cloud Messaging > Apple app configuration), and turn on the Push Notifications and Background Modes (remote notifications) capabilities for the App target in Xcode.
+
+Both platforms use `@capacitor-firebase/messaging`, so the app always has an FCM token and the backend only ever talks to FCM. The plugin is loaded on demand, so the website does not download Firebase. It declares Capacitor 8 support; `cap sync` prints a warning but it works with 9 so far (untested on a device).
+
+On a fresh checkout, run `npm run mobile:sync` before opening Xcode: it creates `ios/App/CapApp-SPM/symlinks/`, which is machine-specific and not committed.
 
 ## Releasing
 
