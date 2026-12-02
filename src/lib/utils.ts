@@ -7,6 +7,13 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Only same-site paths are valid post-login destinations. Anything else (a full
+ * URL, "//host", "/\\host") falls back, so a crafted ?redirectTo= link can't send
+ * someone to another site after they sign in.
+ */
+export const safeRedirect = (value: string | null | undefined, fallback = '/') => (value && /^\/(?![/\\])/.test(value) ? value : fallback);
+
+/**
  * Media-query hook for the few places responsive behavior must branch in JS
  * (ItemCard's desktop/mobile trees, dialog fullscreen handling, etc.).
  * Breakpoint values mirror MUI's: sm 600, md 900, lg 1200, xl 1536.
