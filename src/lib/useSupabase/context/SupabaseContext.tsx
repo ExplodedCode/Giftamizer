@@ -26,30 +26,35 @@ export const SupabaseContextProvider: React.FC<{ client: SupabaseClient; childre
 	const queryClient = useQueryClient();
 
 	React.useEffect(() => {
-		const getUser = async () => {
-			await client.auth.getSession().then(async ({ data, error }) => {
-				if (error) {
-					client.removeAllChannels();
-					setUser(null);
-				} else {
-					setUser(data.session?.user || null);
-				}
-			});
+		let active = true;
 
-			client.auth.getSession().then(({ data: { session } }) => {
-				setUser(session?.user ?? null);
-			});
-			client.auth.onAuthStateChange((event, _session) => {
-				if (event === 'SIGNED_OUT') {
-					client.removeAllChannels();
-					queryClient.removeQueries(); // invalidate cache
-					clearSignedUrlCache();
-					setUser(null);
-				}
-			});
+		client.auth.getSession().then(({ data, error }) => {
+			if (!active) return;
+			if (error) {
+				client.removeAllChannels();
+				setUser(null);
+			} else {
+				setUser(data.session?.user ?? null);
+			}
+		});
+
+		const { data: listener } = client.auth.onAuthStateChange((event, session) => {
+			if (event === 'SIGNED_OUT') {
+				client.removeAllChannels();
+				queryClient.removeQueries(); // invalidate cache
+				clearSignedUrlCache();
+				setUser(null);
+			} else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+				// supabase-js repeats SIGNED_IN when a tab regains focus. Keep the same
+				// user object then, so effects that depend on `user` don't refetch.
+				setUser((prev) => (event === 'SIGNED_IN' && prev?.id === session?.user.id ? prev : (session?.user ?? null)));
+			}
+		});
+
+		return () => {
+			active = false;
+			listener.subscription.unsubscribe();
 		};
-
-		getUser();
 	}, [client, queryClient]);
 
 	return (
