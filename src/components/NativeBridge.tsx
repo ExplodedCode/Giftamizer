@@ -2,11 +2,12 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { CapacitorShareTarget } from '@capgo/capacitor-share-target';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { enqueueSnackbar } from '../lib/snackbar';
-import { supabase } from '../lib/useSupabase';
+import { ExtractURLFromText, supabase } from '../lib/useSupabase';
 import { useTheme } from './theme/ThemeProvider';
 import { APP_HOST, NATIVE_REDIRECT, isNative } from '../lib/platform';
 
@@ -57,6 +58,21 @@ export default function NativeBridge({ onLongResume }: { onLongResume: () => voi
 				} catch (error) {
 					console.error('appUrlOpen', error);
 				}
+			})
+		);
+
+		// A link was shared to Giftamizer from another app: open the new-item dialog with it filled in.
+		// Signed-out people are sent through sign-in first and come back to this same address.
+		handles.push(
+			CapacitorShareTarget.addListener('shareReceived', ({ title, texts }) => {
+				const url = ExtractURLFromText([...(texts ?? []), title ?? ''].join(' ')).find((u) => u.startsWith('http'));
+				if (!url) {
+					enqueueSnackbar('Share a link to Giftamizer to add it as a gift idea.', { variant: 'info' });
+					return;
+				}
+				const params = new URLSearchParams({ shareUrl: url });
+				if (title) params.set('shareTitle', title);
+				latest.current.navigate(`/items?${params.toString()}#create-item`);
 			})
 		);
 

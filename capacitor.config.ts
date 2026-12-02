@@ -14,6 +14,10 @@ const config: CapacitorConfig = {
 			// Android: draw edge to edge and publish the insets as --safe-area-inset-* for index.css
 			insetsHandling: 'css',
 		},
+		CapacitorShareTarget: {
+			// iOS: the share extension saves what was shared here (see docs/mobile.md)
+			appGroupId: 'group.com.giftamizer.giftamizer',
+		},
 		SocialLogin: {
 			// only bundle what the app uses
 			providers: { google: true, apple: true, facebook: false, twitter: false },

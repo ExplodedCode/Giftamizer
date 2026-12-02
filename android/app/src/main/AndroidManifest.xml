@@ -22,6 +22,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Share target: links shared from a browser or store app land in the new-item dialog -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
             <!-- Sign-in returning from the system browser (NATIVE_REDIRECT in src/lib/platform.ts) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

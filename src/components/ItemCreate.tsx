@@ -34,6 +34,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 	const location = useLocation();
 
 	const open = location.hash === '#create-item';
+	const handledShare = React.useRef<string | null>(null);
 
 	const [images, setImages] = React.useState<ItemImageDraft[]>([]);
 	const [availableImages, setAvailableImages] = React.useState<string[]>([]);
@@ -89,6 +90,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 		setLists(defaultLists ?? []);
 
 		setSelectedUser(undefined);
+		handledShare.current = null; // sharing the same link again should work
 
 		navigate('#'); // close dialog
 	};
@@ -130,6 +132,23 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 			setMetaloading(false);
 		}
 	};
+
+	// A link shared to the app from another one arrives as /items?shareUrl=...#create-item
+	// (NativeBridge). Fill the link in, fetch its details, then drop the params from the address.
+	const searchParams = new URLSearchParams(location.search);
+	const shareUrl = searchParams.get('shareUrl');
+	const shareTitle = searchParams.get('shareTitle');
+	React.useEffect(() => {
+		if (!open || !shareUrl || handledShare.current === shareUrl) return;
+		handledShare.current = shareUrl;
+
+		setLinks([shareUrl]);
+		if (shareTitle) setName(shareTitle);
+		setMetaloading(true);
+		getUrlMetadata(shareUrl);
+		navigate(`${location.pathname}#create-item`, { replace: true });
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [open, shareUrl]);
 
 	return (
 		<>
