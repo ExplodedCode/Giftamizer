@@ -32,7 +32,8 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { LabeledSwitch } from './ui/switch';
 import { SimpleTooltip } from './ui/tooltip';
 import { UserAvatar } from './ui/avatar';
-import { shareOrigin } from '../lib/platform';
+import { Share } from '@capacitor/share';
+import { isNative, shareOrigin } from '../lib/platform';
 
 interface RenderItemOptionsProps {
 	member: Member;
@@ -283,19 +284,20 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 	//
 	// link invite
 	const inviteURL = `${shareOrigin}/group-invite/${group.id}`;
+	const shareText = `Join Giftamizer! An online gift registry and shopping platform. Giftamizer makes it easy for friends and family to find the perfect gifts for your special occasions.`;
 	const handleSharing = async () => {
-		if (navigator.share) {
-			try {
-				await navigator.share({
-					url: inviteURL,
-					text: `Join Giftamizer! An online gift registry and shopping platform. Giftamizer makes it easy for friends and family to find the perfect gifts for your special occasions.`,
-				});
-			} catch (error) {
-				if (String(error).includes('Share canceled')) return;
-				enqueueSnackbar(`Oops! I couldn't share to the world because: ${error}`, { variant: 'error' });
-			}
-		} else {
+		if (!isNative && !navigator.share) {
 			enqueueSnackbar(`Web share is currently not supported on this browser. `, { variant: 'error' });
+			return;
+		}
+
+		try {
+			if (isNative) await Share.share({ url: inviteURL, text: shareText, dialogTitle: 'Invite to Giftamizer' });
+			else await navigator.share({ url: inviteURL, text: shareText });
+		} catch (error) {
+			// closing the share sheet rejects with a different message on each platform
+			if (/cancel|abort|dismiss/i.test(String(error))) return;
+			enqueueSnackbar(`Oops! I couldn't share to the world because: ${error}`, { variant: 'error' });
 		}
 	};
 

@@ -6,6 +6,10 @@ import ReactGA from 'react-ga4';
 
 import { useSupabase } from './useSupabase';
 import { DataExportType } from '../types';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { FileTransfer } from '@capacitor/file-transfer';
+import { Share } from '@capacitor/share';
+import { isNative } from '../../platform';
 
 export const DATA_EXPORTS_QUERY_KEY = ['data_exports'];
 
@@ -80,5 +84,16 @@ export const downloadDataExport = async (client: SupabaseClient, dataExport: Dat
 	if (error) throw error;
 
 	ReactGA.event({ category: 'account', action: 'Download Data Export' });
+
+	if (isNative) {
+		// Navigating the app to a ZIP URL would replace the whole UI. Save it to the app's cache
+		// and hand it to the share sheet instead ("Save to Files", Drive, AirDrop...).
+		const name = dataExportFileName(dataExport, index);
+		const { uri } = await Filesystem.getUri({ directory: Directory.Cache, path: name });
+		await FileTransfer.downloadFile({ url: data.signedUrl, path: uri });
+		await Share.share({ files: [uri], dialogTitle: 'Save your Giftamizer data' });
+		return;
+	}
+
 	window.location.assign(data.signedUrl);
 };
