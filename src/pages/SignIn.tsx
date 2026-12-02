@@ -4,11 +4,11 @@ import { useSnackbar } from '../lib/snackbar';
 import { safeRedirect } from '../lib/utils';
 import { canUseGoogle } from '../lib/platform';
 
-import { signInWithGoogle, useSupabase, validateEmail } from '../lib/useSupabase';
+import { canUseApple, signInWithApple, signInWithGoogle, useSupabase, validateEmail } from '../lib/useSupabase';
 
 import { Lock } from 'lucide-react';
 
-import { GoogleIcon } from '../components/SvgIcons';
+import { AppleIcon, GoogleIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { FormField } from '../components/ui/form-field';
@@ -19,6 +19,7 @@ var randomImage = Math.floor(Math.random() * 10) + 1;
 export default function SignIn() {
 	const { client, setUser } = useSupabase();
 	const { enqueueSnackbar } = useSnackbar();
+	const socialError = (error: Error) => enqueueSnackbar(error.message, { variant: 'error' });
 	let [searchParams] = useSearchParams();
 
 	const redirectTo = searchParams.get('redirectTo');
@@ -87,15 +88,25 @@ export default function SignIn() {
 					<h1 className='mt-3 text-2xl font-semibold tracking-tight'>Sign in</h1>
 
 					<div className='mt-4 flex w-full max-w-sm flex-col gap-4'>
-						<div className='flex justify-center'>
+						<div className='flex justify-center gap-3'>
 							<button
 								type='button'
-								onClick={() => signInWithGoogle(safeRedirect(redirectTo))}
+								onClick={() => signInWithGoogle(safeRedirect(redirectTo)).catch(socialError)}
 								disabled={!canUseGoogle}
 								className='flex size-11 cursor-pointer items-center justify-center rounded-full border border-border transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none'
 							>
 								<GoogleIcon className='size-6' style={!canUseGoogle ? { opacity: 0.15 } : undefined} />
 							</button>
+							{canUseApple && (
+								<button
+									type='button'
+									aria-label='Sign in with Apple'
+									onClick={() => signInWithApple().catch(socialError)}
+									className='flex size-11 cursor-pointer items-center justify-center rounded-full border border-border transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50'
+								>
+									<AppleIcon className='size-6' />
+								</button>
+							)}
 						</div>
 
 						<FormField label='Email Address' required htmlFor='email'>

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { Database } from './database.types';
+import { Preferences } from '@capacitor/preferences';
 import { isNative } from '../platform';
 
 // Matches localhost and private-network (LAN) addresses.
@@ -26,4 +27,28 @@ export let SUPABASE_URL = getSupabaseUrl();
 
 let SUPABASE_ANON_KEY = import.meta.env.REACT_APP_SUPABASE_ANON_KEY ?? '';
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY);
+// The app keeps its session in native preferences: iOS can evict WebView localStorage under
+// memory pressure, which would silently sign people out.
+const nativeStorage = {
+	getItem: async (key: string) => (await Preferences.get({ key })).value,
+	setItem: async (key: string, value: string) => {
+		await Preferences.set({ key, value });
+	},
+	removeItem: async (key: string) => {
+		await Preferences.remove({ key });
+	},
+};
+
+export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
+	// Website and PWA keep the defaults. Only the app uses these:
+	auth: isNative
+		? {
+				storage: nativeStorage,
+				// Sign-in returns to the app through a custom-scheme link, so use a one-time
+				// code (PKCE) instead of tokens in the URL, which other apps could read.
+				flowType: 'pkce',
+				// NativeBridge finishes sign-in from the deep link.
+				detectSessionInUrl: false,
+			}
+		: undefined,
+});
