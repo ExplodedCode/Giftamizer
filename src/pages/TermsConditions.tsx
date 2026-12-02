@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import Copyright from './Copyright';
 import { GiftIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
+import { externalLinkProps } from '../lib/externalLink';
 
 function TermsConditions() {
 	return (
@@ -41,7 +42,7 @@ function TermsConditions() {
 					<p>The app does use third party services that declare their own Terms and Conditions.</p> <p>Link to Terms and Conditions of third party service providers used by the app</p>
 					<ul>
 						<li>
-							<a href='https://policies.google.com/terms' target='_blank' rel='noopener noreferrer'>
+							<a {...externalLinkProps('https://policies.google.com/terms')}>
 								Google
 							</a>
 						</li>
