@@ -10,6 +10,10 @@ const config: CapacitorConfig = {
 		contentInset: 'never',
 	},
 	plugins: {
+		SocialLogin: {
+			// only bundle what the app uses
+			providers: { google: true, apple: true, facebook: false, twitter: false },
+		},
 		SplashScreen: {
 			launchAutoHide: true,
 			backgroundColor: '#059669',
