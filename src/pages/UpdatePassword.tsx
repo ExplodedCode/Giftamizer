@@ -1,8 +1,8 @@
 import * as React from 'react';
 
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { supabase } from '../lib/useSupabase';
+import { supabase, useSupabase } from '../lib/useSupabase';
 import { useSnackbar } from '../lib/snackbar';
 
 import { Lock } from 'lucide-react';
@@ -19,6 +19,29 @@ export default function UpdatePassword() {
 	const [password, setPassword] = React.useState('');
 
 	let navigate = useNavigate();
+	const { user } = useSupabase();
+	const [searchParams] = useSearchParams();
+	const tokenHash = searchParams.get('token_hash');
+	const [linkError, setLinkError] = React.useState('');
+	const verifying = React.useRef(false);
+
+	// The reset email links straight to /recover?token_hash=...&type=recovery. This works from the
+	// website and, through universal/app links, from the app: nothing is stored on the device that
+	// requested the reset, so it doesn't matter which one opens the link.
+	React.useEffect(() => {
+		if (!tokenHash || verifying.current) return;
+		verifying.current = true;
+
+		supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' }).then(({ error }) => {
+			if (error) {
+				// stay on this URL so the message below can show
+				setLinkError(error.message);
+				return;
+			}
+			// drop the single-use token from the address bar and history
+			navigate('/recover', { replace: true });
+		});
+	}, [tokenHash, navigate]);
 
 	const handleSubmit = async () => {
 		const { error } = await supabase.auth.updateUser({
@@ -50,9 +73,24 @@ export default function UpdatePassword() {
 				</span>
 				<h1 className='mt-3 text-2xl font-semibold tracking-tight'>Set a New Password</h1>
 
-				<div className='mt-6 flex w-full max-w-sm flex-col gap-4'>
+				{!user && (
+					<div className='mt-6 flex w-full max-w-sm flex-col gap-4 text-center text-sm text-muted-foreground'>
+						{linkError ? (
+							<>
+								<p>This reset link is invalid or has expired ({linkError}).</p>
+								<Link to='/signin' className='text-primary underline-offset-4 hover:underline'>
+									Back to sign in to request a new one
+								</Link>
+							</>
+						) : (
+							<p>Checking your reset link…</p>
+						)}
+					</div>
+				)}
+
+				<div className='mt-6 flex w-full max-w-sm flex-col gap-4' hidden={!user}>
 					<FormField label='Password' required htmlFor='password'>
-						<Input id='password' name='password' type='password' autoComplete='password' required value={password} onChange={(e) => setPassword(e.target.value)} />
+						<Input id='password' name='password' type='password' autoComplete='new-password' required value={password} onChange={(e) => setPassword(e.target.value)} />
 					</FormField>
 
 					<Button className='w-full' onClick={() => handleSubmit()} disabled={password.length < 8}>

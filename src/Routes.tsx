@@ -157,7 +157,9 @@ export default function AppRoutes() {
 						<Route
 							path='/recover'
 							element={
-								user && (
+								// a signed-in user (old reset emails return with a session) or a reset email's
+								// token_hash, which UpdatePassword exchanges for a session
+								(user || searchParams.has('token_hash')) && (
 									<MaintenanceProvider>
 										<UpdatePassword />
 									</MaintenanceProvider>
