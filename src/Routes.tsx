@@ -45,7 +45,8 @@ export default function AppRoutes() {
 
 	React.useEffect(() => {
 		// ReactGA.pageview(window.location.pathname + window.location.search);
-		ReactGA.send({ hitType: 'pageview', page: `${window.location.pathname}${window.location.search}` });
+		// path only: the query string can carry tokens or other private values
+		ReactGA.send({ hitType: 'pageview', page: window.location.pathname });
 	}, []);
 
 	// Reset scroll when the page path changes. Hash changes (used for dialogs)

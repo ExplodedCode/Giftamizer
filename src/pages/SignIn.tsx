@@ -20,8 +20,6 @@ export default function SignIn() {
 	let [searchParams] = useSearchParams();
 
 	const redirectTo = searchParams.get('redirectTo');
-	const accessToken = searchParams.get('accessToken');
-	const refreshToken = searchParams.get('refreshToken');
 
 	const [email, setEmail] = React.useState('');
 	const [password, setPassword] = React.useState('');
@@ -29,28 +27,6 @@ export default function SignIn() {
 	const [forgotDialogOpen, setForgotDialogOpen] = React.useState(false);
 	const [passwordResetLoading, setPasswordResetLoading] = React.useState(false);
 	const [resetEmail, setResetEmail] = React.useState('');
-
-	React.useEffect(() => {
-		const loginWithTokens = async (accessToken: string, refreshToken: string) => {
-			console.log(accessToken, refreshToken);
-
-			const { error } = await client.auth.setSession({
-				access_token: accessToken,
-				refresh_token: refreshToken,
-			});
-
-			if (error) {
-				console.error('setSession Error', error);
-				enqueueSnackbar(String(error.message), {
-					variant: 'error',
-				});
-			}
-		};
-
-		if (accessToken && refreshToken) {
-			loginWithTokens(accessToken, refreshToken);
-		}
-	}, [enqueueSnackbar, client, accessToken, refreshToken]);
 
 	const handleSubmit = async () => {
 		const { error, data } = await client.auth.signInWithPassword({
