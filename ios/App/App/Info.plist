@@ -20,6 +20,27 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.giftamizer.giftamizer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.giftamizer.giftamizer</string>
+			</array>
+		</dict>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Giftamizer uses the camera so you can take photos of gift ideas.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Giftamizer uses your photos so you can add pictures to gift ideas and your profile.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
