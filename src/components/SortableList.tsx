@@ -18,6 +18,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
 
 import { cn } from '../lib/utils';
+import { buzz } from '../lib/haptics';
 
 /** How long an item must be pressed (mouse or touch) before it lifts. Moving first scrolls/clicks as normal. */
 const HOLD_DELAY_MS = 250;
@@ -222,7 +223,7 @@ export default function SortableList<T>({
 			}}
 			onDragStart={({ active }) => {
 				setActiveId(String(active.id));
-				navigator.vibrate?.(15);
+				buzz();
 			}}
 			onDragEnd={({ active, over }) => {
 				if (over && active.id !== over.id) {
