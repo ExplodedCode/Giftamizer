@@ -5,6 +5,7 @@ import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'rea
 import ReactGA from 'react-ga4';
 
 import { useSnackbar } from './lib/snackbar';
+import { safeRedirect } from './lib/utils';
 import { useGetProfile, useGetSystem, useSupabase } from './lib/useSupabase';
 
 import { Backdrop } from './components/ui/spinner';
@@ -133,7 +134,7 @@ export default function AppRoutes() {
 							path='/signin'
 							element={
 								user ? (
-									<Navigate to={redirectTo ?? '/'} />
+									<Navigate to={safeRedirect(redirectTo)} />
 								) : (
 									<MaintenanceProvider>
 										<SignIn />
@@ -145,7 +146,7 @@ export default function AppRoutes() {
 							path='/signup'
 							element={
 								user ? (
-									<Navigate to={redirectTo ?? '/'} />
+									<Navigate to={safeRedirect(redirectTo)} />
 								) : (
 									<MaintenanceProvider>
 										<SignUp />
@@ -164,7 +165,7 @@ export default function AppRoutes() {
 							}
 						/>
 
-						<Route path='/gift' element={<Navigate to={redirectTo ?? '/'} />} />
+						<Route path='/gift' element={<Navigate to={safeRedirect(redirectTo)} />} />
 
 						<Route
 							path='/Items'
