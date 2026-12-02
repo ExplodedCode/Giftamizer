@@ -315,7 +315,7 @@ const ProtectedRoute: React.FC<{ children: React.JSX.Element }> = ({ children })
 
 	if (!user) {
 		// user is not authenticated
-		return <Navigate to={`/signin?redirectTo=${window.location.pathname}${window.location.search}${window.location.hash}`} />;
+		return <Navigate to={`/signin?redirectTo=${encodeURIComponent(`${window.location.pathname}${window.location.search}${window.location.hash}`)}`} />;
 	}
 
 	return system?.maintenance && !profile?.roles?.roles.includes(UserRoles.admin) ? (
