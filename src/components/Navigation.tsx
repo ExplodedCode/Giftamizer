@@ -375,7 +375,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			)}
 
 			{/* ------------------------------- Header ------------------------------- */}
-			<header className='fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-sidebar px-3'>
+			<header className='fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+var(--sat))] items-center gap-2 border-b border-border bg-sidebar pt-[var(--sat)] pr-[max(0.75rem,var(--sar))] pl-[max(0.75rem,var(--sal))]'>
 				<button
 					type='button'
 					aria-label='open drawer'
@@ -479,7 +479,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			{/* ------------------------------- Sidebar ------------------------------ */}
 			<aside
 				className={cn(
-					'fixed top-14 bottom-0 left-0 z-30 hidden flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar pt-2 whitespace-nowrap transition-[width] duration-200 ease-in-out md:flex',
+					'fixed top-[calc(3.5rem+var(--sat))] bottom-0 left-0 z-30 hidden flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar pt-2 whitespace-nowrap transition-[width] duration-200 ease-in-out md:flex',
 					drawerOpen ? SIDEBAR_OPEN : SIDEBAR_CLOSED,
 				)}
 			>
@@ -487,7 +487,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			</aside>
 
 			{/* -------------------------------- Main -------------------------------- */}
-			<main className={cn('pt-14 pb-20 transition-[padding] duration-200 ease-in-out md:pb-8', drawerOpen ? MAIN_OPEN : MAIN_CLOSED)}>{children}</main>
+			<main className={cn('pt-[calc(3.5rem+var(--sat))] pb-[calc(5rem+var(--sab))] transition-[padding] duration-200 ease-in-out md:pb-8', drawerOpen ? MAIN_OPEN : MAIN_CLOSED)}>{children}</main>
 
 			{/* ---------------------------- Mobile nav drawer ---------------------------- */}
 			<Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -516,7 +516,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			</Sheet>
 
 			{/* ---------------------------- Mobile bottom nav ---------------------------- */}
-			<nav className='fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t border-border bg-sidebar md:hidden'>
+			<nav className='fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+var(--sab))] items-stretch border-t border-border bg-sidebar pr-[var(--sar)] pb-[var(--sab)] pl-[var(--sal)] md:hidden'>
 				{feedEnabled && (
 					<button
 						type='button'

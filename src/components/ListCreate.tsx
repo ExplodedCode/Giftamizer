@@ -66,7 +66,7 @@ export default function CreateList() {
 				type='button'
 				aria-label='add'
 				onClick={() => navigate('#new-list')}
-				className='fixed right-2 bottom-20 z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-all outline-none hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
+				className='fixed right-[max(0.5rem,var(--sar))] bottom-[calc(5rem+var(--sab))] z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-all outline-none hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
 			>
 				<ListPlus className='size-6' />
 			</button>

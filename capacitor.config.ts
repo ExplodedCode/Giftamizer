@@ -10,6 +10,10 @@ const config: CapacitorConfig = {
 		contentInset: 'never',
 	},
 	plugins: {
+		SystemBars: {
+			// Android: draw edge to edge and publish the insets as --safe-area-inset-* for index.css
+			insetsHandling: 'css',
+		},
 		SocialLogin: {
 			// only bundle what the app uses
 			providers: { google: true, apple: true, facebook: false, twitter: false },

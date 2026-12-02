@@ -2,10 +2,12 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { enqueueSnackbar } from '../lib/snackbar';
 import { supabase } from '../lib/useSupabase';
+import { useTheme } from './theme/ThemeProvider';
 import { APP_HOST, NATIVE_REDIRECT, isNative } from '../lib/platform';
 
 // After this long in the background the realtime sockets and in-flight state are not worth trusting.
@@ -19,6 +21,7 @@ const LONG_AWAY_MS = 5 * 60 * 1000;
 export default function NativeBridge({ onLongResume }: { onLongResume: () => void }) {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+	const { resolvedTheme } = useTheme();
 
 	// Handlers read the latest callbacks without re-registering native listeners.
 	const latest = React.useRef({ navigate, queryClient, onLongResume });
@@ -85,6 +88,12 @@ export default function NativeBridge({ onLongResume }: { onLongResume: () => voi
 			handles.forEach((h) => h.then((l) => l.remove()));
 		};
 	}, []);
+
+	// The status bar sits over the app's own header, so its icons follow the app theme, not the phone's.
+	React.useEffect(() => {
+		if (!isNative) return;
+		SystemBars.setStyle({ style: resolvedTheme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+	}, [resolvedTheme]);
 
 	return null;
 }
