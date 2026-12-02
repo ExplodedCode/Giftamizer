@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { LabeledSwitch } from './ui/switch';
 import { SimpleTooltip } from './ui/tooltip';
 import { UserAvatar } from './ui/avatar';
+import { shareOrigin } from '../lib/platform';
 
 interface RenderItemOptionsProps {
 	member: Member;
@@ -281,7 +282,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 
 	//
 	// link invite
-	const inviteURL = `${window.location.protocol}//${window.location.host}/group-invite/${group.id}`;
+	const inviteURL = `${shareOrigin}/group-invite/${group.id}`;
 	const handleSharing = async () => {
 		if (navigator.share) {
 			try {
@@ -367,7 +368,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 							<Collapse in={inviteLink}>
 								<div className='flex items-center gap-1 pt-1'>
 									<FormField label='Invitation Link' className='min-w-0 flex-1'>
-										<Input disabled value={inviteURL.replace(`${window.location.protocol}//`, '')} className='h-8 text-xs' />
+										<Input disabled value={inviteURL.replace(/^https?:\/\//, '')} className='h-8 text-xs' />
 									</FormField>
 									<SimpleTooltip title='Share Invitation'>
 										<button

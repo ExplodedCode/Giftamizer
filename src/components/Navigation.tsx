@@ -27,6 +27,7 @@ import { UserAvatar } from './ui/avatar';
 import { Spinner } from './ui/spinner';
 import { Separator } from './ui/separator';
 import { SimpleTooltip } from './ui/tooltip';
+import { isDevBuild } from '../lib/platform';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Sheet, SheetClose, SheetContent, SheetTitle } from './ui/sheet';
 
@@ -389,7 +390,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 					<span className='text-lg font-semibold tracking-tight'>Giftamizer</span>
 				</Link>
 
-				{window.location.host !== 'giftamizer.com' && (
+				{isDevBuild && (
 					<Chip variant='festive' size='sm' className='font-semibold uppercase'>
 						Dev
 					</Chip>
