@@ -78,7 +78,9 @@
 		"mobile:android:dev": "npm run mobile:sync:dev && cap open android",
 		"mobile:ios": "npm run mobile:sync && cap open ios",
 		"mobile:ios:dev": "npm run mobile:sync:dev && cap open ios",
-		"ota:publish": "npm run build && node scripts/publish-ota.mjs"
+		"ota:publish": "npm run build && node scripts/publish-ota.mjs",
+		"capacitor:sync:after": "node scripts/fix-spm-paths.mjs",
+		"capacitor:update:after": "node scripts/fix-spm-paths.mjs"
 	},
 	"devDependencies": {
 		"@capacitor/android": "^9.0.0",
