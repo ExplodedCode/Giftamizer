@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Room creates each database's generated *_Impl class by reflection (no-argument constructor).
+# Without this, R8 strips that constructor and the release build crashes on launch:
+# WorkManager (used by Firebase Messaging and the updater) opens its Room database at startup
+# -> NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init> []
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
