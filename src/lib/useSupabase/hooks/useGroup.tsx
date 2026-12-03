@@ -5,6 +5,7 @@ import moment from 'moment';
 import ReactGA from 'react-ga4';
 
 import { useSupabase } from './useSupabase';
+import { useRealtime } from './useRealtime';
 import { ExternalInvite, GroupType, ListType, Member, Profile } from '../types';
 import { dataUrlToFile } from '../utils';
 import { LISTS_QUERY_KEY } from './useLists';
@@ -19,25 +20,22 @@ export const useGetGroups = () => {
 
 	const refreshGroup = useRefreshGroup();
 	const queryClient = useQueryClient();
-	client
-		.channel(`public:group_members:user_id=eq.${user.id}`)
-		.on('postgres_changes', { event: '*', schema: 'public', table: 'group_members', filter: `user_id=eq.${user.id}` }, async (payload) => {
-			switch (payload.eventType) {
-				case 'INSERT':
-					if (payload.new.user_id === user.id) await refreshGroup.mutateAsync(payload.new.group_id);
-					break;
-				case 'UPDATE':
-					if (payload.new.user_id === user.id) await refreshGroup.mutateAsync(payload.new.group_id);
-					break;
-				case 'DELETE':
-					if (payload.old.user_id === user.id)
-						queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) =>
-							prevGroups ? prevGroups.filter((group) => group.id !== payload.old.group_id) : prevGroups
-						);
-					break;
-			}
-		})
-		.subscribe();
+	useRealtime({ table: 'group_members', filter: `user_id=eq.${user.id}` }, async (payload) => {
+		switch (payload.eventType) {
+			case 'INSERT':
+				if (payload.new.user_id === user.id) await refreshGroup.mutateAsync(payload.new.group_id);
+				break;
+			case 'UPDATE':
+				if (payload.new.user_id === user.id) await refreshGroup.mutateAsync(payload.new.group_id);
+				break;
+			case 'DELETE':
+				if (payload.old.user_id === user.id)
+					queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) =>
+						prevGroups ? prevGroups.filter((group) => group.id !== payload.old.group_id) : prevGroups
+					);
+				break;
+		}
+	});
 
 	return useQuery({
 		queryKey: GROUPS_QUERY_KEY,
@@ -183,113 +181,104 @@ export const useGetGroupMembers = (group_id: string) => {
 	const queryClient = useQueryClient();
 
 	// group members
-	client
-		.channel(`public:group_members:group_id=eq.${group_id}`)
-		.on('postgres_changes', { event: '*', schema: 'public', table: 'group_members', filter: `group_id=eq.${group_id}` }, async (payload) => {
-			// console.log(payload);
-			switch (payload.eventType) {
-				case 'INSERT':
-					await refreshGroupMembers.mutateAsync(payload.new as Member);
-					break;
-				case 'UPDATE':
-					await refreshGroupMembers.mutateAsync(payload.new as Member);
-					break;
-				case 'DELETE':
-					queryClient.setQueryData([...GROUPS_QUERY_KEY, group_id, 'members'], (prevGroupMember: Member[] | undefined) =>
-						prevGroupMember ? prevGroupMember.filter((member) => member.user_id !== payload.old.user_id) : prevGroupMember
+	useRealtime({ table: 'group_members', filter: `group_id=eq.${group_id}` }, async (payload) => {
+		// console.log(payload);
+		switch (payload.eventType) {
+			case 'INSERT':
+				await refreshGroupMembers.mutateAsync(payload.new as Member);
+				break;
+			case 'UPDATE':
+				await refreshGroupMembers.mutateAsync(payload.new as Member);
+				break;
+			case 'DELETE':
+				queryClient.setQueryData([...GROUPS_QUERY_KEY, group_id, 'members'], (prevGroupMember: Member[] | undefined) =>
+					prevGroupMember ? prevGroupMember.filter((member) => member.user_id !== payload.old.user_id) : prevGroupMember
+				);
+				if (payload.old.user_id === user.id)
+					queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) =>
+						prevGroups ? prevGroups.filter((group) => group.id !== payload.old.group_id) : prevGroups
 					);
-					if (payload.old.user_id === user.id)
-						queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) =>
-							prevGroups ? prevGroups.filter((group) => group.id !== payload.old.group_id) : prevGroups
-						);
-					break;
-			}
-		})
-		.subscribe();
+				break;
+		}
+	});
 
 	// child lists
-	client
-		.channel(`public:lists_groups:group_id=eq.${group_id}`)
-		.on('postgres_changes', { event: '*', schema: 'public', table: 'lists_groups', filter: `group_id=eq.${group_id}` }, async (payload) => {
-			console.log(payload);
-			switch (payload.eventType) {
-				case 'INSERT':
-					await refreshGroupMembers.mutateAsync({
-						user_id: `${payload.new.user_id}_${payload.new.list_id}`,
-						owner: false,
-						invite: false,
-						profile: {
-							first_name: '',
-							last_name: '',
-							email: '',
-							bio: '',
-							avatar_token: null,
-							enable_lists: false,
-						},
-						child_list: true,
-					});
-					break;
-				case 'UPDATE':
-					await refreshGroupMembers.mutateAsync({
-						user_id: `${payload.new.user_id}_${payload.new.list_id}`,
-						owner: false,
-						invite: false,
-						profile: {
-							first_name: '',
-							last_name: '',
-							email: '',
-							bio: '',
-							avatar_token: null,
-							enable_lists: false,
-						},
-						child_list: true,
-					});
-					break;
-				case 'DELETE':
-					queryClient.setQueryData([...GROUPS_QUERY_KEY, group_id, 'members'], (prevGroupMember: Member[] | undefined) =>
-						prevGroupMember ? prevGroupMember.filter((member) => member.user_id !== `${payload.old.user_id}_${payload.old.list_id}`) : prevGroupMember
-					);
-					break;
-			}
-		})
-		.subscribe();
+	useRealtime({ table: 'lists_groups', filter: `group_id=eq.${group_id}` }, async (payload) => {
+		console.log(payload);
+		switch (payload.eventType) {
+			case 'INSERT':
+				await refreshGroupMembers.mutateAsync({
+					user_id: `${payload.new.user_id}_${payload.new.list_id}`,
+					owner: false,
+					invite: false,
+					profile: {
+						first_name: '',
+						last_name: '',
+						email: '',
+						bio: '',
+						avatar_token: null,
+						enable_lists: false,
+					},
+					child_list: true,
+				});
+				break;
+			case 'UPDATE':
+				await refreshGroupMembers.mutateAsync({
+					user_id: `${payload.new.user_id}_${payload.new.list_id}`,
+					owner: false,
+					invite: false,
+					profile: {
+						first_name: '',
+						last_name: '',
+						email: '',
+						bio: '',
+						avatar_token: null,
+						enable_lists: false,
+					},
+					child_list: true,
+				});
+				break;
+			case 'DELETE':
+				queryClient.setQueryData([...GROUPS_QUERY_KEY, group_id, 'members'], (prevGroupMember: Member[] | undefined) =>
+					prevGroupMember ? prevGroupMember.filter((member) => member.user_id !== `${payload.old.user_id}_${payload.old.list_id}`) : prevGroupMember
+				);
+				break;
+		}
+	});
 
 	// External invites
-	client
-		.channel(`public:external_invites:group_id=eq.${group_id}`)
-		.on('postgres_changes', { event: '*', schema: 'public', table: 'external_invites', filter: `group_id=eq.${group_id}` }, async (payload) => {
-			// console.log(payload);
-			switch (payload.eventType) {
-				case 'INSERT':
-					await refreshGroupMembers.mutateAsync({
-						user_id: payload.new.email,
-						owner: payload.new.owner,
-						invite: true,
-						profile: { first_name: '', last_name: '', email: payload.new.email, bio: '', avatar_token: null },
-						external: true,
-					} as Member);
-					break;
-				case 'UPDATE':
-					await refreshGroupMembers.mutateAsync({
-						user_id: payload.new.email,
-						owner: payload.new.owner,
-						invite: true,
-						profile: { first_name: '', last_name: '', email: payload.new.email, bio: '', avatar_token: null },
-						external: true,
-					} as Member);
-					break;
-				case 'DELETE':
-					queryClient.setQueryData([...GROUPS_QUERY_KEY, group_id, 'members'], (prevGroupMember: Member[] | undefined) =>
-						prevGroupMember ? prevGroupMember.filter((member) => member.user_id !== payload.old.email) : prevGroupMember
+	useRealtime({ table: 'external_invites', filter: `group_id=eq.${group_id}` }, async (payload) => {
+		// console.log(payload);
+		switch (payload.eventType) {
+			case 'INSERT':
+				await refreshGroupMembers.mutateAsync({
+					user_id: payload.new.email,
+					owner: payload.new.owner,
+					invite: true,
+					profile: { first_name: '', last_name: '', email: payload.new.email, bio: '', avatar_token: null },
+					external: true,
+				} as Member);
+				break;
+			case 'UPDATE':
+				await refreshGroupMembers.mutateAsync({
+					user_id: payload.new.email,
+					owner: payload.new.owner,
+					invite: true,
+					profile: { first_name: '', last_name: '', email: payload.new.email, bio: '', avatar_token: null },
+					external: true,
+				} as Member);
+				break;
+			case 'DELETE':
+				queryClient.setQueryData([...GROUPS_QUERY_KEY, group_id, 'members'], (prevGroupMember: Member[] | undefined) =>
+					prevGroupMember ? prevGroupMember.filter((member) => member.user_id !== payload.old.email) : prevGroupMember
+				);
+				if (payload.old.email === user.id)
+					queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) =>
+						prevGroups ? prevGroups.filter((group) => group.id !== payload.old.group_id) : prevGroups
 					);
-					if (payload.old.email === user.id)
-						queryClient.setQueryData(GROUPS_QUERY_KEY, (prevGroups: GroupType[] | undefined) =>
-							prevGroups ? prevGroups.filter((group) => group.id !== payload.old.group_id) : prevGroups
-						);
-					break;
-			}
-		})
-		.subscribe();
+				break;
+		}
+	});
 
 	return useQuery({
 		queryKey: [...GROUPS_QUERY_KEY, group_id, 'members'],
