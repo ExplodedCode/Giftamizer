@@ -38,7 +38,8 @@ let socialLoginReady: Promise<void> | undefined;
 const initSocialLogin = () => {
 	socialLoginReady ??= SocialLogin.initialize({
 		google: { webClientId: GOOGLE_WEB_CLIENT_ID, iOSClientId: GOOGLE_IOS_CLIENT_ID, mode: 'online' },
-		apple: {},
+		// Android has no native Apple sign-in, and the plugin rejects an empty apple block there
+		...(platform === 'ios' ? { apple: {} } : {}),
 	});
 	return socialLoginReady;
 };
@@ -60,7 +61,7 @@ export const signInWithGoogle = async (redirectTo?: string) => {
 		try {
 			await initSocialLogin();
 			const nonce = await newNonce();
-			const { result } = await SocialLogin.login({ provider: 'google', options: { scopes: ['email', 'profile'], nonce: nonce.hashed } });
+			const { result } = await SocialLogin.login({ provider: 'google', options: { nonce: nonce.hashed } });
 			if (result.responseType !== 'online' || !result.idToken) throw new Error('Google did not return an ID token');
 
 			const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: result.idToken, nonce: nonce.raw });

@@ -44,13 +44,15 @@ The app draws edge to edge, and the page pads itself. That way the landing page'
 
 - Sessions use PKCE and are stored with `@capacitor/preferences` (native only; the web is unchanged).
 - Google: native SDK when `REACT_APP_GOOGLE_NATIVE=true`, else system browser returning through `com.giftamizer.giftamizer://auth/callback`. That URL must be in the backend's `ADDITIONAL_REDIRECT_URLS`.
+  - Native sign-in needs OAuth clients in the Google Cloud project that owns the web client (`giftamizer`): one **iOS** client (bundle ID + team), and one **Android** client per signing key, each with package `com.giftamizer.giftamizer` and that key's SHA-1: the Play App Signing key (store installs; Play Console > App signing) and the upload key (sideloaded builds). Android signs in with the web client ID as the audience, so the backend needs no change for it.
+  - iOS: set `REACT_APP_GOOGLE_IOS_CLIENT_ID`, and keep the reversed client ID (`com.googleusercontent.apps.<id>`) as a URL scheme in `Info.plist`. Add the iOS client ID to the backend's `GOOGLE_CLIENT_ID`, comma-separated after the web client.
 - Sign in with Apple is shown on iOS only (App Store guideline 4.8). The backend needs the `APPLE_*` variables from `Giftamizer-Supabase/.env.example`.
 - Password reset emails link straight to `https://giftamizer.com/recover?token_hash=...`, so the link opens the app through a universal/app link when installed. This needs the backend `mobile` branch's email template.
 
 ## Links that open the app
 
 - iOS: `public/.well-known/apple-app-site-association` (paths `/recover*`, `/group-invite/*`, `/signin*`) plus the Associated Domains entitlement.
-- Android: intent filters in `AndroidManifest.xml` with `autoVerify`. Verification needs `https://giftamizer.com/.well-known/assetlinks.json` containing the SHA-256 fingerprint of the **release signing key** (and of Play App Signing's key once uploaded to Play). Not added yet.
+- Android: intent filters in `AndroidManifest.xml` with `autoVerify`. Verification needs `https://giftamizer.com/.well-known/assetlinks.json` containing the SHA-256 fingerprint of the **release signing key** (and of Play App Signing's key once uploaded to Play). `public/.well-known/assetlinks.json` lists both (Play App Signing and the upload key); it goes live with the next website deploy.
 - Test: `adb shell am start -a android.intent.action.VIEW -d "https://giftamizer.com/group-invite/<id>"`, or `xcrun simctl openurl booted "https://giftamizer.com/signin"`.
 
 ## Share to Giftamizer
@@ -104,5 +106,7 @@ Both are the white gift on emerald (`#059669`), drawn from the app's own `GiftIc
 - **iOS:** `AppIcon.appiconset` (one 1024px icon) and `Splash.imageset`.
 
 ## Releasing
+
+**Android store build.** The upload keystore lives outside the repo at `~/.giftamizer-signing/upload-keystore.jks` with `keystore.properties` beside it (override the path with `GIFTAMIZER_KEYSTORE_PROPERTIES`). Back it up: losing it means a Play upload-key reset. Bump `versionCode` in `android/app/build.gradle` (it must beat everything already on Play), then, with the production `REACT_APP_*` values in the environment (`https://` URL, `REACT_APP_GOOGLE_NATIVE=true`), build the web app, run `cap sync android` (Node 24) and `./gradlew bundleRelease` (JDK 21). Upload `android/app/build/outputs/bundle/release/app-release.aab` to Play.
 
 Changes to the web app reach the website immediately. Changes to `android/`, `ios/` or any native plugin need a new store build; anything else can go over the air as above.
