@@ -74,6 +74,8 @@ Both platforms use `@capacitor-firebase/messaging`, so the app always has an FCM
 
 On a fresh checkout, run `npm run mobile:sync` before opening Xcode: it creates `ios/App/CapApp-SPM/symlinks/`, which is machine-specific and not committed.
 
+On Windows, `cap sync` writes that symlink's path in `Package.swift` with a backslash, which Xcode can't read. `scripts/fix-spm-paths.mjs` runs after every sync and update (the `capacitor:*:after` scripts in `package.json`) and changes it back.
+
 ## Updating the app without a store release (over the air)
 
 The apps carry a full copy of the web app and check our own backend for a newer one. No Capgo account or server is involved: `@capgo/capacitor-updater` only needs the one endpoint `app-update` (Giftamizer-Supabase `volumes/functions/app-update`). It is pinned to 8.54.2, which declares Capacitor 8 but compiled on Android with Capacitor 9; iOS is untested.
