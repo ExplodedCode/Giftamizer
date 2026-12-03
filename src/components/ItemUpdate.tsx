@@ -290,7 +290,7 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 								Cancel
 							</Button>
 
-							<Button onClick={handleSave} disabled={name.trim().length === 0 || hasIncompleteCustomFields(customFields)} loading={updateItems.isLoading}>
+							<Button requiresOnline onClick={handleSave} disabled={name.trim().length === 0 || hasIncompleteCustomFields(customFields)} loading={updateItems.isLoading}>
 								Save
 								<Save />
 							</Button>
