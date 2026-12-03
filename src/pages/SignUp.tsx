@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { signInWithGoogle, useSupabase, validateEmail } from '../lib/useSupabase';
 import { useSnackbar } from '../lib/snackbar';
+import { safeRedirect } from '../lib/utils';
 
 import { Lock } from 'lucide-react';
 
@@ -98,7 +99,7 @@ export default function SignUp() {
 					<div className='flex justify-center'>
 						<button
 							type='button'
-							onClick={() => signInWithGoogle(redirectTo ?? '/')}
+							onClick={() => signInWithGoogle(safeRedirect(redirectTo))}
 							disabled={window.location.host !== 'giftamizer.com'}
 							className='flex size-11 cursor-pointer items-center justify-center rounded-full border border-border transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none'
 						>

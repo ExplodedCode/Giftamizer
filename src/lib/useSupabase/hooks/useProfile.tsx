@@ -31,43 +31,38 @@ export const useGetProfile = () => {
 			var profile = data as unknown as ProfileType;
 
 			//#region Download avatar for social provider logins
-			await client.auth.getSession().then(async ({ data: sessionData, error }) => {
-				if (!profile.avatar_token && profile.avatar_token !== -1) {
-					user.app_metadata.providers?.every(async (provider: string) => {
-						let img;
-						if (provider === 'google') {
-							const url = `${user.identities?.find((i) => i.provider === 'google')?.identity_data?.avatar_url.split('=')[0]}=s512`;
-							const { data, error } = await client.functions.invoke('social-avatar', {
-								body: {
-									user_id: user.id,
-									url: url,
-								},
-							});
-							if (error) console.log(error);
-							img = data;
-						}
+			const googleAvatarUrl = user.identities?.find((i) => i.provider === 'google')?.identity_data?.avatar_url;
+			if (!profile.avatar_token && profile.avatar_token !== -1 && typeof googleAvatarUrl === 'string') {
+				// Not awaited: the profile shouldn't wait on the avatar import.
+				(async () => {
+					try {
+						const { data: img, error } = await client.functions.invoke('social-avatar', {
+							body: {
+								user_id: user.id,
+								url: `${googleAvatarUrl.split('=')[0]}=s512`,
+							},
+						});
+						if (error) throw error;
+						if (!img) return;
 
-						// upload image
-						if (img) {
-							const { error: imageError } = await client.storage.from('avatars').upload(`${user.id}`, await dataUrlToFile(img, 'avatar'), {
-								cacheControl: '3600',
-								upsert: true,
-							});
-							if (imageError) {
-								console.log(imageError);
-							} else {
-								invalidateSignedUrls('avatars', [user.id]);
-								await client
-									.from('profiles')
-									.update({
-										avatar_token: Date.now(),
-									})
-									.eq('user_id', user.id);
-							}
-						}
-					});
-				}
-			});
+						const { error: imageError } = await client.storage.from('avatars').upload(`${user.id}`, await dataUrlToFile(img, 'avatar'), {
+							cacheControl: '3600',
+							upsert: true,
+						});
+						if (imageError) throw imageError;
+
+						invalidateSignedUrls('avatars', [user.id]);
+						await client
+							.from('profiles')
+							.update({
+								avatar_token: Date.now(),
+							})
+							.eq('user_id', user.id);
+					} catch (err) {
+						console.log(err);
+					}
+				})();
+			}
 			//#endregion
 
 			// @ts-ignore
