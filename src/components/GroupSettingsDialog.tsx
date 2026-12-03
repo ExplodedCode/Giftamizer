@@ -428,21 +428,21 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 						<div className='flex flex-wrap items-center justify-between gap-2'>
 							<div className='flex flex-wrap items-center gap-2'>
 								{owner && (
-									<Button variant='destructive' onClick={handleDeleteOpen} loading={membersLoading}>
+									<Button requiresOnline variant='destructive' onClick={handleDeleteOpen} loading={membersLoading}>
 										Delete
 										<Trash2 />
 									</Button>
 								)}
 
 								{!changed && (members?.filter((m) => m.owner).length !== 0 || !owner) && (
-									<Button variant='destructive' onClick={handleLeaveOpen} loading={leaveGroup.isLoading}>
+									<Button requiresOnline variant='destructive' onClick={handleLeaveOpen} loading={leaveGroup.isLoading}>
 										Leave Group
 										<LogOut />
 									</Button>
 								)}
 
 								{secretSanta?.status === SecretSantaStatus.On && owner && (
-									<Button variant='destructive' onClick={handleSecretSantaOpen} disabled={changed}>
+									<Button requiresOnline variant='destructive' onClick={handleSecretSantaOpen} disabled={changed}>
 										Secret Santa
 										<Trash2 />
 									</Button>
@@ -456,12 +456,12 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 								{owner && (
 									<>
 										{selectedInviteUsers.length === 0 ? (
-											<Button onClick={handleSave} loading={membersLoading || updateGroup.isLoading} disabled={!changed || name.trim().length <= 0}>
+											<Button requiresOnline onClick={handleSave} loading={membersLoading || updateGroup.isLoading} disabled={!changed || name.trim().length <= 0}>
 												Save
 												<Save />
 											</Button>
 										) : (
-											<Button onClick={handleInvite} loading={membersLoading || inviteToGroup.isLoading}>
+											<Button requiresOnline onClick={handleInvite} loading={membersLoading || inviteToGroup.isLoading}>
 												Invite
 												<Send />
 											</Button>

@@ -1,3 +1,4 @@
+import { OfflineError, isOnline } from './connectivity';
 /**
  * Uploads an image to imgbb and returns its public URL.
  *
@@ -24,6 +25,7 @@ export async function uploadImage(file: File | Blob): Promise<string> {
 	formData.append('image', base64Data);
 	formData.append('name', (file as File).name || 'clipboard.png');
 
+	if (!isOnline()) throw new OfflineError();
 	const response = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
 	if (!response.ok) throw new Error(`Image upload failed (${response.status})`);
 

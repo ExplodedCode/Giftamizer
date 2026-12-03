@@ -7,19 +7,81 @@ import './index.css';
 import ReactGA from 'react-ga4';
 
 import { Toaster } from 'sonner';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { supabase, SupabaseContextProvider } from './lib/useSupabase';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import { Preferences } from '@capacitor/preferences';
+import { supabase, SUPABASE_URL, SupabaseContextProvider } from './lib/useSupabase';
+import { OfflineError, isOnline, startConnectivityMonitor, subscribeOnline } from './lib/connectivity';
+import { enqueueSnackbar } from './lib/snackbar';
+import { isNative } from './lib/platform';
 import { ThemeProvider, useTheme } from './components/theme/ThemeProvider';
 import Theme from './Theme';
 
+startConnectivityMonitor(`${SUPABASE_URL}/auth/v1/health`);
+
+// Queries restored from the saved copy are stale by definition, but `refetchOnMount: false` would
+// show them forever, so each one refreshes the first time it is used.
+const restoredQueries = new Set<string>();
+
 const queryClient = new QueryClient({
+	// A refused offline write would otherwise be reported by whichever caller made it, if it reports anything
+	mutationCache: new MutationCache({
+		onError: (error) => {
+			if (error instanceof OfflineError) enqueueSnackbar(error.message, { variant: 'warning', key: 'offline-write' });
+		},
+	}),
 	defaultOptions: {
 		queries: {
 			refetchOnWindowFocus: false,
-			refetchOnMount: false,
-			retry: 3,
+			refetchOnMount: (query) => {
+				if (!restoredQueries.delete(query.queryHash)) return false;
+				return isOnline() ? 'always' : false;
+			},
+			// keep showing what we have while offline instead of pausing on a spinner
+			networkMode: 'offlineFirst',
+			retry: (failureCount) => isOnline() && failureCount < 3,
+			// the saved copy is only a stand-in for offline use, so it can't be older than the persister's maxAge
+			cacheTime: 1000 * 60 * 60 * 24 * 7,
 		},
+		// never hold a write back until the connection returns: it would fire later, out of context
+		mutations: { networkMode: 'always' },
 	},
+});
+
+// What was loaded is kept on the device so the app can still be read offline. It is the signed-in
+// person's own data, so it is wiped on sign-out.
+const CACHE_KEY = 'giftamizer-query-cache';
+const cacheStorage = isNative
+	? {
+			getItem: async (key: string) => (await Preferences.get({ key })).value,
+			setItem: async (key: string, value: string) => {
+				await Preferences.set({ key, value });
+			},
+			removeItem: async (key: string) => {
+				await Preferences.remove({ key });
+			},
+		}
+	: {
+			getItem: async (key: string) => window.localStorage.getItem(key),
+			setItem: async (key: string, value: string) => window.localStorage.setItem(key, value),
+			removeItem: async (key: string) => window.localStorage.removeItem(key),
+		};
+const persister = createAsyncStoragePersister({ storage: cacheStorage, key: CACHE_KEY, throttleTime: 2000 });
+
+// back online: whatever was read while offline may be out of date
+let wasOnline = isOnline();
+subscribeOnline(() => {
+	const nowOnline = isOnline();
+	if (nowOnline && !wasOnline) queryClient.invalidateQueries();
+	wasOnline = nowOnline;
+});
+
+supabase.auth.onAuthStateChange((event) => {
+	if (event === 'SIGNED_OUT') {
+		queryClient.clear();
+		persister.removeClient();
+	}
 });
 
 // Google Analytics
@@ -33,12 +95,14 @@ function AppToaster() {
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 root.render(
-	<QueryClientProvider client={queryClient}>
+	<PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7 }}
+		onSuccess={() => queryClient.getQueryCache().getAll().forEach((query) => restoredQueries.add(query.queryHash))}
+	>
 		<SupabaseContextProvider client={supabase}>
 			<ThemeProvider>
 				<Theme />
 				<AppToaster />
 			</ThemeProvider>
 		</SupabaseContextProvider>
-	</QueryClientProvider>
+	</PersistQueryClientProvider>
 );

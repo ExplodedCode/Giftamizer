@@ -10,6 +10,7 @@ import Snowfall from 'react-snowfall';
 import { Archive, ChevronDown, ChevronUp, CircleHelp, ClipboardList, LogOut, Menu, Newspaper, Podcast, Settings, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 
 import Notifications from './Notifications';
+import OfflineBanner from './OfflineBanner';
 import GettingStartedChecklist from './onboarding/GettingStartedChecklist';
 import { ProgressRing } from './onboarding/ProgressRing';
 import WelcomeDialog from './onboarding/WelcomeDialog';
@@ -482,7 +483,9 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			</aside>
 
 			{/* -------------------------------- Main -------------------------------- */}
-			<main className={cn('pt-[calc(3.5rem+var(--sat))] pb-[calc(5rem+var(--sab))] transition-[padding] duration-200 ease-in-out md:pb-8', drawerOpen ? MAIN_OPEN : MAIN_CLOSED)}>{children}</main>
+			<main className={cn('pt-[calc(3.5rem+var(--sat))] pb-[calc(5rem+var(--sab))] transition-[padding] duration-200 ease-in-out md:pb-8', drawerOpen ? MAIN_OPEN : MAIN_CLOSED)}><OfflineBanner />
+				{children}
+			</main>
 
 			{/* ---------------------------- Mobile nav drawer ---------------------------- */}
 			<Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
