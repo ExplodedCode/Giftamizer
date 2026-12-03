@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { CapacitorShareTarget } from '@capgo/capacitor-share-target';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,6 +31,10 @@ export default function NativeBridge({ onLongResume }: { onLongResume: () => voi
 
 	React.useEffect(() => {
 		if (!isNative) return;
+
+		// Tell the updater this web build started fine. If a freshly downloaded build never gets here
+		// (it crashed on launch), the plugin rolls back to the previous one by itself.
+		CapacitorUpdater.notifyAppReady().catch((error) => console.error('notifyAppReady', error));
 
 		const handles: Promise<{ remove: () => Promise<void> }>[] = [];
 		let wentAway = 0;
