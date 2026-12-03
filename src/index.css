@@ -126,8 +126,12 @@ body {
 	overflow: overlay;
 }
 
-/* Notch, status bar, home indicator. The app (Capacitor SystemBars, insetsHandling: 'css') sets
-   --safe-area-inset-* on Android; iOS and browsers provide env(). Both are 0 on a plain website. */
+/* Notch, status bar, home indicator. The page draws behind them and pads itself, so a see-through
+   header shows under the status bar.
+   Android: the SystemBars plugin (insetsHandling: 'css') measures the real system-bar and cutout
+   insets natively and writes them here as --safe-area-inset-* (in CSS px), on every device and
+   whenever they change (rotation, keyboard). env() only covers the moment before that arrives.
+   iOS and browsers: env(). Both are 0 on a plain website. */
 :root {
 	--sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 	--sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));

@@ -70,10 +70,14 @@
 		"dev": "vite",
 		"start": "vite --host",
 		"build": "tsc --noEmit && vite build",
+		"build:dev": "tsc --noEmit && vite build --mode development",
 		"preview": "vite preview",
 		"mobile:sync": "npm run build && cap sync",
+		"mobile:sync:dev": "npm run build:dev && cap sync",
 		"mobile:android": "npm run mobile:sync && cap open android",
+		"mobile:android:dev": "npm run mobile:sync:dev && cap open android",
 		"mobile:ios": "npm run mobile:sync && cap open ios",
+		"mobile:ios:dev": "npm run mobile:sync:dev && cap open ios",
 		"ota:publish": "npm run build && node scripts/publish-ota.mjs"
 	},
 	"devDependencies": {

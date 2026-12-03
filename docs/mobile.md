@@ -14,15 +14,31 @@ npm run mobile:android   # build, sync, open Android Studio
 npm run mobile:ios       # build, sync, open Xcode (macOS only)
 ```
 
+These make a production build. For local testing, use `mobile:sync:dev`, `mobile:android:dev` or `mobile:ios:dev` instead. They build in development mode, which keeps dev-only tools such as the Switch User button. That build includes `REACT_APP_SUPABASE_SERVICE_ROLE_KEY` if it's set, so never ship it or publish it as an over-the-air update.
+
 If your default Node is older: `npx -y -p node@24 node node_modules/@capacitor/cli/bin/capacitor sync`.
 
 The app has no built-in server address. Set `REACT_APP_SUPABASE_URL` and `REACT_APP_SUPABASE_ANON_KEY` before `npm run build` (the web build falls back to `https://api.giftamizer.com`, the app deliberately does not).
+
+`capacitor.config.ts` reads the same `.env`. When the URL is `http://` (a local backend such as `http://192.168.1.30:8000`) it allows Android cleartext and serves the app from `http://localhost` instead of `https://localhost`. With the app on HTTPS, the WebView blocks `http://` images even when mixed content is allowed. Re-run `cap sync` after changing the URL. Release builds use `https://` and keep the defaults.
+
+Switching scheme changes the app's origin, so data saved in the WebView itself (localStorage, IndexedDB) starts empty. Sign-in survives because it's stored with `@capacitor/preferences`.
+
+Android 17 and later also need the **local network** permission to reach a LAN address. Without it, every request fails with `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING` ("Failed to fetch"). Debug builds declare it (`android/app/src/debug/AndroidManifest.xml`) and ask for it on launch. Release builds don't need it.
 
 | Variable | Purpose |
 | --- | --- |
 | `REACT_APP_GOOGLE_NATIVE` | `true` uses the native Google sign-in sheet; otherwise Google opens in the system browser |
 | `REACT_APP_GOOGLE_WEB_CLIENT_ID` | Google **web** client ID (the one GoTrue is configured with) |
 | `REACT_APP_GOOGLE_IOS_CLIENT_ID` | Google iOS client ID (iOS native Google sign-in) |
+
+## Status bar and screen edges
+
+The app draws edge to edge, and the page pads itself. That way the landing page's see-through header shows under the status bar.
+
+- **Android:** the SystemBars plugin (`insetsHandling: 'css'` in `capacitor.config.ts`) measures the real status bar, gesture bar and cutout sizes natively. It writes them to the page as `--safe-area-inset-*` whenever they change (rotation, keyboard). `index.css` turns these into `--sat` / `--sab` / `--sal` / `--sar`.
+- **iOS and the web:** the same variables come from `env(safe-area-inset-*)`, and they're 0 on a plain website.
+- **Using them:** anything fixed to an edge pads by them. For example, a top header uses `pt-[var(--sat)]`.
 
 ## Sign-in
 
@@ -77,6 +93,13 @@ Build with the same `REACT_APP_*` values as the store build. Phones pick it up t
 - A new store build starts from the web code inside it, and updates apply again on top.
 - Backend setup: apply `0024-app-bundles.sql` to production, deploy the `app-update` function, and keep `main/index.ts` (it lets this one function through when `FUNCTIONS_VERIFY_JWT` is on). Old zips pile up in the `app-bundles` bucket; delete them in Studio when you like.
 - The zip is checked against a SHA-256 from the manifest and downloaded over a signed HTTPS URL. There is no code signing yet, so anyone with the service-role key can publish: treat it like a deploy key.
+
+## App icon and launch screen
+
+Both are the white gift on emerald (`#059669`), drawn from the app's own `GiftIcon`. Rebuild them with `node artwork/render.mjs mobile`; don't edit the files by hand.
+
+- **Android:** an adaptive icon built from the vector `drawable/ic_launcher_foreground.xml`, which is also the monochrome layer for Android 13+ themed icons. There are legacy PNGs in `mipmap-*`. The launch screen uses `drawable/splash_icon.xml` on `@color/ic_launcher_background`, set in the launch theme in `values/styles.xml`.
+- **iOS:** `AppIcon.appiconset` (one 1024px icon) and `Splash.imageset`.
 
 ## Releasing
 

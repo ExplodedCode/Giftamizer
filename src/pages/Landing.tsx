@@ -46,7 +46,7 @@ function Landing() {
 	return (
 		<div className='min-h-dvh bg-background'>
 			{/* Top nav */}
-			<header className='sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-sm'>
+			<header className='sticky top-0 z-40 border-b border-border bg-background/80 pt-[var(--sat)] pr-[var(--sar)] pl-[var(--sal)] backdrop-blur-sm'>
 				<div className='mx-auto flex h-16 max-w-6xl items-center justify-between px-4'>
 					<Link to='/' className='flex items-center gap-2'>
 						<GiftIcon className='size-7 text-primary' />
