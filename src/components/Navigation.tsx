@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link, useNavigate, useLocation, Location } from 'react-router-dom';
 import { SnackbarKey, useSnackbar } from '../lib/snackbar';
 
-import { useSupabase, useGetProfile, useGetLists, useFeedUnreadCount, useChecklist } from '../lib/useSupabase';
+import { useSupabase, useRealtime, useGetProfile, useGetLists, useFeedUnreadCount, useChecklist } from '../lib/useSupabase';
 import { GroupType, ListType, UserRoles } from '../lib/useSupabase/types';
 
 import { TransitionGroup } from 'react-transition-group';
@@ -166,14 +166,9 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 	const feedEnabled = profile?.enable_feed !== false;
 	const { data: feedUnread = 0 } = useFeedUnreadCount(feedEnabled);
 
-	React.useEffect(() => {
-		client
-			.channel(`public:profiles:user_id=eq.${user.id}`)
-			.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `user_id=eq.${user.id}` }, (payload) => {
-				refetchProfile();
-			})
-			.subscribe();
-	}, [user, client, profile?.avatar_token, refetchProfile]);
+	useRealtime({ table: 'profiles', event: 'UPDATE', filter: `user_id=eq.${user.id}` }, () => {
+		refetchProfile();
+	});
 
 	// handle homepage redirect
 	React.useEffect(() => {

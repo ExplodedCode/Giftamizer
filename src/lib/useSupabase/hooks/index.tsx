@@ -9,6 +9,7 @@ export * from './useTour';
 export * from './useOnboarding';
 export * from './useFeed';
 export * from './useDataExports';
+export * from './useRealtime';
 
 export function ExtractDomain(url: string) {
 	url = url.toLocaleLowerCase();
