@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSnackbar } from '../lib/snackbar';
+import { safeRedirect } from '../lib/utils';
 
 import { signInWithGoogle, useSupabase, validateEmail } from '../lib/useSupabase';
 
@@ -20,8 +21,6 @@ export default function SignIn() {
 	let [searchParams] = useSearchParams();
 
 	const redirectTo = searchParams.get('redirectTo');
-	const accessToken = searchParams.get('accessToken');
-	const refreshToken = searchParams.get('refreshToken');
 
 	const [email, setEmail] = React.useState('');
 	const [password, setPassword] = React.useState('');
@@ -29,28 +28,6 @@ export default function SignIn() {
 	const [forgotDialogOpen, setForgotDialogOpen] = React.useState(false);
 	const [passwordResetLoading, setPasswordResetLoading] = React.useState(false);
 	const [resetEmail, setResetEmail] = React.useState('');
-
-	React.useEffect(() => {
-		const loginWithTokens = async (accessToken: string, refreshToken: string) => {
-			console.log(accessToken, refreshToken);
-
-			const { error } = await client.auth.setSession({
-				access_token: accessToken,
-				refresh_token: refreshToken,
-			});
-
-			if (error) {
-				console.error('setSession Error', error);
-				enqueueSnackbar(String(error.message), {
-					variant: 'error',
-				});
-			}
-		};
-
-		if (accessToken && refreshToken) {
-			loginWithTokens(accessToken, refreshToken);
-		}
-	}, [enqueueSnackbar, client, accessToken, refreshToken]);
 
 	const handleSubmit = async () => {
 		const { error, data } = await client.auth.signInWithPassword({
@@ -112,7 +89,7 @@ export default function SignIn() {
 						<div className='flex justify-center'>
 							<button
 								type='button'
-								onClick={() => signInWithGoogle(redirectTo ?? '/')}
+								onClick={() => signInWithGoogle(safeRedirect(redirectTo))}
 								disabled={window.location.host !== 'giftamizer.com'}
 								className='flex size-11 cursor-pointer items-center justify-center rounded-full border border-border transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none'
 							>
