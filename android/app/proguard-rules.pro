@@ -27,3 +27,7 @@
 -keep class * extends androidx.room.RoomDatabase {
     <init>();
 }
+
+# Capacitor plugins are found by reflection.
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * { @com.getcapacitor.annotation.PermissionCallback <methods>; @com.getcapacitor.PluginMethod public <methods>; }

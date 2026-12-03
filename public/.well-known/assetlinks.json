@@ -1,0 +1,13 @@
+[
+	{
+		"relation": ["delegate_permission/common.handle_all_urls"],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "com.giftamizer.giftamizer",
+			"sha256_cert_fingerprints": [
+				"6F:B3:AA:D6:4A:29:42:98:46:67:25:29:D3:CD:B1:CA:22:DD:B5:9C:C0:75:55:D3:FC:03:38:33:16:42:06:4D",
+				"11:BF:04:33:7E:75:A0:AA:61:24:D2:CE:7B:B6:2E:15:06:9C:E2:FB:17:5B:FA:C3:2E:D0:FC:59:4D:3E:69:2C"
+			]
+		}
+	}
+]
