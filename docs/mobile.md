@@ -58,6 +58,26 @@ Both platforms use `@capacitor-firebase/messaging`, so the app always has an FCM
 
 On a fresh checkout, run `npm run mobile:sync` before opening Xcode: it creates `ios/App/CapApp-SPM/symlinks/`, which is machine-specific and not committed.
 
+## Updating the app without a store release (over the air)
+
+The apps carry a full copy of the web app and check our own backend for a newer one. No Capgo account or server is involved: `@capgo/capacitor-updater` only needs the one endpoint `app-update` (Giftamizer-Supabase `volumes/functions/app-update`). It is pinned to 8.54.2, which declares Capacitor 8 but compiled on Android with Capacitor 9; iOS is untested.
+
+**Ship a web change** (new screens, fixes, sorting, anything under `src/`):
+
+```sh
+export SUPABASE_URL=https://api.giftamizer.com
+export SUPABASE_SERVICE_ROLE_KEY=...   # never commit this
+npm run ota:publish                    # build, zip, upload, make it current
+```
+
+Build with the same `REACT_APP_*` values as the store build. Phones pick it up the next time the app comes to the foreground, download it in the background, and switch on the following foreground. The new build must start and call `notifyAppReady()` (done in `NativeBridge`) within 15 seconds, otherwise the phone rolls back to the previous build on its own.
+
+- `npm run ota:publish -- --min-native 1.2.0` only offers the build to apps whose native version is 1.2.0 or newer. **Use this whenever a change needs native code** (a new plugin, permission or entitlement), then ship the store build; older apps keep their current web build instead of breaking.
+- `npm run ota:publish -- --pause` stops offering updates.
+- A new store build starts from the web code inside it, and updates apply again on top.
+- Backend setup: apply `0024-app-bundles.sql` to production, deploy the `app-update` function, and keep `main/index.ts` (it lets this one function through when `FUNCTIONS_VERIFY_JWT` is on). Old zips pile up in the `app-bundles` bucket; delete them in Studio when you like.
+- The zip is checked against a SHA-256 from the manifest and downloaded over a signed HTTPS URL. There is no code signing yet, so anyone with the service-role key can publish: treat it like a deploy key.
+
 ## Releasing
 
-Changes to the web app reach the website immediately. Changes to `android/`, `ios/` or any native plugin need a new store build. Over-the-air updates of the web code inside the app (Capgo) are not set up yet; any updater must refuse a bundle that needs a newer native version than the installed app.
+Changes to the web app reach the website immediately. Changes to `android/`, `ios/` or any native plugin need a new store build; anything else can go over the air as above.

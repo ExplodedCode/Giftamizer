@@ -24,6 +24,17 @@ const config: CapacitorConfig = {
 			// iOS: the share extension saves what was shared here (see docs/mobile.md)
 			appGroupId: 'group.com.giftamizer.giftamizer',
 		},
+		CapacitorUpdater: {
+			// Over-the-air web updates from our own backend (Giftamizer-Supabase app-update), not Capgo's cloud.
+			// Check when the app comes to the foreground, download in the background, apply on the next switch.
+			autoUpdate: true,
+			updateUrl: `${process.env.REACT_APP_SUPABASE_URL || 'https://api.giftamizer.com'}/functions/v1/app-update`,
+			// empty = never contact Capgo
+			statsUrl: '',
+			channelUrl: '',
+			// the new build must call notifyAppReady() (NativeBridge) within this time or the app rolls back
+			appReadyTimeout: 15000,
+		},
 		SocialLogin: {
 			// only bundle what the app uses
 			providers: { google: true, apple: true, facebook: false, twitter: false },
