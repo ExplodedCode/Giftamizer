@@ -4,6 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Loader2 } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
+import { useOnline } from '../../lib/connectivity';
 
 const buttonVariants = cva(
 	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 cursor-pointer",
@@ -37,9 +38,13 @@ const buttonVariants = cva(
 export interface ButtonProps extends React.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
 	asChild?: boolean;
 	loading?: boolean;
+	/** a write: unavailable (disabled) while the app is offline and therefore read-only */
+	requiresOnline?: boolean;
 }
 
-function Button({ className, variant, size, asChild = false, loading = false, disabled, children, ...props }: ButtonProps) {
+function Button({ className, variant, size, asChild = false, loading = false, requiresOnline = false, disabled, children, ...props }: ButtonProps) {
+	const online = useOnline();
+	const offlineBlocked = requiresOnline && !online;
 	// Slot requires exactly one child, and `disabled` is not valid on the
 	// elements asChild renders into (e.g. an anchor), so the spinner and
 	// disabled state only apply to the real <button>.
@@ -52,7 +57,7 @@ function Button({ className, variant, size, asChild = false, loading = false, di
 	}
 
 	return (
-		<button data-slot='button' className={cn(buttonVariants({ variant, size, className }))} disabled={disabled || loading} {...props}>
+		<button data-slot='button' className={cn(buttonVariants({ variant, size, className }))} disabled={disabled || loading || offlineBlocked} title={offlineBlocked ? "You're offline" : props.title} {...props}>
 			{loading && <Loader2 className='animate-spin' aria-hidden />}
 			{children}
 		</button>

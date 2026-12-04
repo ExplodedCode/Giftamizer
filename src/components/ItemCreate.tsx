@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOnline } from '../lib/connectivity';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 import { useSnackbar } from '../lib/snackbar';
@@ -34,6 +35,8 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 	const location = useLocation();
 
 	const open = location.hash === '#create-item';
+	const online = useOnline();
+	const handledShare = React.useRef<string | null>(null);
 
 	const [images, setImages] = React.useState<ItemImageDraft[]>([]);
 	const [availableImages, setAvailableImages] = React.useState<string[]>([]);
@@ -89,6 +92,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 		setLists(defaultLists ?? []);
 
 		setSelectedUser(undefined);
+		handledShare.current = null; // sharing the same link again should work
 
 		navigate('#'); // close dialog
 	};
@@ -131,14 +135,32 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 		}
 	};
 
+	// A link shared to the app from another one arrives as /items?shareUrl=...#create-item
+	// (NativeBridge). Fill the link in, fetch its details, then drop the params from the address.
+	const searchParams = new URLSearchParams(location.search);
+	const shareUrl = searchParams.get('shareUrl');
+	const shareTitle = searchParams.get('shareTitle');
+	React.useEffect(() => {
+		if (!open || !shareUrl || handledShare.current === shareUrl) return;
+		handledShare.current = shareUrl;
+
+		setLinks([shareUrl]);
+		if (shareTitle) setName(shareTitle);
+		setMetaloading(true);
+		getUrlMetadata(shareUrl);
+		navigate(`${location.pathname}#create-item`, { replace: true });
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [open, shareUrl]);
+
 	return (
 		<>
 			<button
 				type='button'
 				aria-label={shoppingItem ? 'Add shopping item' : 'Add item'}
+				disabled={!online}
 				onClick={() => navigate('#create-item')}
 				className={cn(
-					'fixed right-2 bottom-20 z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-all outline-none',
+					'fixed right-[max(0.5rem,var(--sar))] bottom-[calc(5rem+var(--sab))] z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg disabled:pointer-events-none disabled:opacity-40 transition-all outline-none',
 					'hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
 				)}
 			>
@@ -309,6 +331,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 								</Button>
 
 								<Button
+									requiresOnline
 									onClick={handleCreate}
 									disabled={name.trim().length === 0 || (shoppingItem && !selectedUser) || hasIncompleteCustomFields(customFields)}
 									loading={createItem.isLoading}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (merged over src/main). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 17+: the WebView may only reach LAN addresses (a local dev backend such as
+         http://192.168.1.30:8000) with this runtime permission; MainActivity asks for it.
+         Release builds talk to api.giftamizer.com and don't need it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>

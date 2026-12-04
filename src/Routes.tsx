@@ -6,7 +6,7 @@ import ReactGA from 'react-ga4';
 
 import { useSnackbar } from './lib/snackbar';
 import { safeRedirect } from './lib/utils';
-import { useGetProfile, useGetSystem, useSupabase } from './lib/useSupabase';
+import { useGetProfile, useGetSystem, useRealtime, useSupabase } from './lib/useSupabase';
 
 import { Backdrop } from './components/ui/spinner';
 
@@ -157,7 +157,9 @@ export default function AppRoutes() {
 						<Route
 							path='/recover'
 							element={
-								user && (
+								// a signed-in user (old reset emails return with a session) or a reset email's
+								// token_hash, which UpdatePassword exchanges for a session
+								(user || searchParams.has('token_hash')) && (
 									<MaintenanceProvider>
 										<UpdatePassword />
 									</MaintenanceProvider>
@@ -297,23 +299,18 @@ export default function AppRoutes() {
 }
 
 const ProtectedRoute: React.FC<{ children: React.JSX.Element }> = ({ children }) => {
-	const { user, client } = useSupabase();
+	const { user } = useSupabase();
 
 	const { data: profile } = useGetProfile();
 	const { data: system, refetch: refetchSystem } = useGetSystem();
 
-	React.useEffect(() => {
-		client
-			.channel(`public:system`)
-			.on('postgres_changes', { event: '*', schema: 'public', table: 'system' }, (payload) => {
-				refetchSystem();
-			})
-			.subscribe();
-	}, [client, refetchSystem]);
+	useRealtime({ table: 'system' }, () => {
+		refetchSystem();
+	});
 
 	if (!user) {
 		// user is not authenticated
-		return <Navigate to={`/signin?redirectTo=${window.location.pathname}${window.location.search}${window.location.hash}`} />;
+		return <Navigate to={`/signin?redirectTo=${encodeURIComponent(`${window.location.pathname}${window.location.search}${window.location.hash}`)}`} />;
 	}
 
 	return system?.maintenance && !profile?.roles?.roles.includes(UserRoles.admin) ? (
@@ -326,18 +323,11 @@ const ProtectedRoute: React.FC<{ children: React.JSX.Element }> = ({ children })
 };
 
 const MaintenanceProvider: React.FC<{ children: React.JSX.Element }> = ({ children }) => {
-	const { client } = useSupabase();
-
 	const { data: system, refetch: refetchSystem } = useGetSystem();
 
-	React.useEffect(() => {
-		client
-			.channel(`public:system`)
-			.on('postgres_changes', { event: '*', schema: 'public', table: 'system' }, (payload) => {
-				refetchSystem();
-			})
-			.subscribe();
-	}, [client, refetchSystem]);
+	useRealtime({ table: 'system' }, () => {
+		refetchSystem();
+	});
 
 	return system?.maintenance ? <MaintenanceMessage /> : children;
 };

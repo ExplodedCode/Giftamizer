@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOnline } from '../lib/connectivity';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from '../lib/snackbar';
 
@@ -56,6 +57,7 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 	// the user's whole order - read the full list at click time rather than
 	// subscribing every card's menu to the items query.
 	const queryClient = useQueryClient();
+	const online = useOnline();
 	const saveItemOrder = useSaveItemOrder();
 	const canFavorite = !item.archived && !item.deleted && !item.shopping_item;
 	const handleFavorite = async (favorite: boolean) => {
@@ -90,14 +92,14 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 
 				<DropdownMenuContent align='end'>
 					{!item.archived && !item.deleted && (
-						<DropdownMenuItem onClick={onEdit}>
+						<DropdownMenuItem disabled={!online} onClick={onEdit}>
 							<Pencil />
 							Edit
 						</DropdownMenuItem>
 					)}
 
 					{canFavorite && (
-						<DropdownMenuItem onClick={() => handleFavorite(!item.favorite)}>
+						<DropdownMenuItem disabled={!online} onClick={() => handleFavorite(!item.favorite)}>
 							{item.favorite ? <HeartOff /> : <Heart />}
 							{item.favorite ? 'Unfavorite' : 'Favorite'}
 						</DropdownMenuItem>
@@ -105,6 +107,7 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 
 					{profile?.enable_archive && !item.deleted && !item.shopping_item && (
 						<DropdownMenuItem
+							disabled={!online}
 							onClick={() => {
 								handleArchive(item.id, !item.archived);
 							}}
@@ -116,6 +119,7 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 
 					{item.deleted && (
 						<DropdownMenuItem
+							disabled={!online}
 							onClick={() => {
 								handleRestore(item.id);
 							}}
@@ -126,7 +130,7 @@ export default function ItemCardMenu({ item, onEdit }: ItemCardMenuProps) {
 					)}
 
 					<DropdownMenuSeparator />
-					<DropdownMenuItem variant='destructive' onClick={requestDelete}>
+					<DropdownMenuItem variant='destructive' disabled={!online} onClick={requestDelete}>
 						<Trash2 />
 						{movesToTrash ? 'Trash' : 'Delete'}
 					</DropdownMenuItem>

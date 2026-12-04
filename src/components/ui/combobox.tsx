@@ -135,7 +135,7 @@ function Combobox<T>({ value, onChange, ...props }: SingleComboboxProps<T>) {
 	const { getOptionKey, getOptionLabel, placeholder, disabled, className, id } = props;
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover modal open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
 				<button type='button' role='combobox' aria-expanded={open} id={id} disabled={disabled} className={cn(triggerClasses, className)}>
 					<span className={cn('truncate', !value && 'text-muted-foreground')}>{value ? getOptionLabel(value) : placeholder ?? 'Select...'}</span>
@@ -174,7 +174,7 @@ function MultiCombobox<T>({ value, onChange, renderChipIcon, chipVariant = 'defa
 	};
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover modal open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
 				<button type='button' role='combobox' aria-expanded={open} id={id} disabled={disabled} className={cn(triggerClasses, 'h-auto', className)}>
 					{value.length > 0 ? (

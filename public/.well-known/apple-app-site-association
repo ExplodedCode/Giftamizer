@@ -1,0 +1,13 @@
+{
+	"applinks": {
+		"details": [
+			{
+				"appIDs": ["WNRY8387QF.com.giftamizer.giftamizer"],
+				"components": [{ "/": "/recover*" }, { "/": "/group-invite/*" }, { "/": "/signin*" }]
+			}
+		]
+	},
+	"webcredentials": {
+		"apps": ["WNRY8387QF.com.giftamizer.giftamizer"]
+	}
+}

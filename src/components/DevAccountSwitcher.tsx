@@ -21,7 +21,7 @@ type SwitchableProfile = {
 // magic-link OTP and immediately redeem it on the app's own client. See
 // devAdminClient.ts for why this is safe to leave wired up - Vite strips
 // this component (and the service role key it needs) out of production
-// builds via import.meta.env.PROD dead-code elimination.
+// builds via import.meta.env.MODE dead-code elimination (npm run build:dev keeps it, for testing on a phone).
 export default function DevAccountSwitcher() {
 	const { client, user } = useSupabase();
 
@@ -32,7 +32,7 @@ export default function DevAccountSwitcher() {
 	const [switchingTo, setSwitchingTo] = React.useState<string | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 
-	if (import.meta.env.PROD) return null;
+	if (import.meta.env.MODE !== 'development') return null;
 
 	const handleOpen = async () => {
 		setOpen(true);
@@ -95,7 +95,7 @@ export default function DevAccountSwitcher() {
 			<button
 				type='button'
 				onClick={handleOpen}
-				className='fixed top-2 left-1/2 z-[1400] flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-lg bg-festive px-3 py-1.5 text-xs font-semibold text-festive-foreground shadow-md transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring/50'
+				className='fixed top-[calc(0.5rem+var(--sat))] left-1/2 z-[1400] flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-lg bg-festive px-3 py-1.5 text-xs font-semibold text-festive-foreground shadow-md transition-all outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring/50'
 			>
 				<ArrowLeftRight className='size-3.5' />
 				SWITCH USER

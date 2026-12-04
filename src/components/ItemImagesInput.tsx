@@ -13,6 +13,7 @@ import { ItemImageDraft } from '../lib/useSupabase/types';
 import { remoteUrlToDataUrl } from '../lib/useSupabase/utils';
 import { cn } from '../lib/utils';
 import { SimpleTooltip } from './ui/tooltip';
+import { buzz } from '../lib/haptics';
 
 export const MAX_ITEM_IMAGES = 6;
 
@@ -109,7 +110,7 @@ export default function ItemImagesInput({ value, onChange, importedImage }: Item
 				}}
 				onDragStart={({ active }) => {
 					setActiveKey(String(active.id));
-					navigator.vibrate?.(15);
+					buzz();
 				}}
 				onDragEnd={({ active, over }) => {
 					if (over && active.id !== over.id) {

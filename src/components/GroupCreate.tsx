@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOnline } from '../lib/connectivity';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 import { useCreateGroup } from '../lib/useSupabase';
@@ -19,6 +20,7 @@ export default function GroupCreate() {
 	const location = useLocation();
 
 	const open = location.hash === '#new-group';
+	const online = useOnline();
 
 	const [name, setName] = React.useState('');
 	const [image, setImage] = React.useState<string | undefined>();
@@ -45,8 +47,9 @@ export default function GroupCreate() {
 			<button
 				type='button'
 				aria-label='Create group'
+				disabled={!online}
 				onClick={() => navigate('#new-group')}
-				className='fixed right-2 bottom-20 z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-all outline-none hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
+				className='fixed right-[max(0.5rem,var(--sar))] bottom-[calc(5rem+var(--sab))] z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg disabled:pointer-events-none disabled:opacity-40 transition-all outline-none hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
 			>
 				<UserPlus className='size-6' />
 			</button>
@@ -77,7 +80,7 @@ export default function GroupCreate() {
 								Cancel
 							</Button>
 
-							<Button onClick={handleCreate} loading={createGroup.isLoading} disabled={name.trim().length <= 0}>
+							<Button requiresOnline onClick={handleCreate} loading={createGroup.isLoading} disabled={name.trim().length <= 0}>
 								Create
 								<Plus />
 							</Button>

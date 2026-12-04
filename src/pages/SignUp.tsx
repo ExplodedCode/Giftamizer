@@ -2,13 +2,14 @@ import * as React from 'react';
 
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { signInWithGoogle, useSupabase, validateEmail } from '../lib/useSupabase';
+import { canUseApple, signInWithApple, signInWithGoogle, useSupabase, validateEmail } from '../lib/useSupabase';
 import { useSnackbar } from '../lib/snackbar';
 import { safeRedirect } from '../lib/utils';
+import { canUseGoogle } from '../lib/platform';
 
 import { Lock } from 'lucide-react';
 
-import { GoogleIcon } from '../components/SvgIcons';
+import { AppleIcon, GoogleIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
 import { FormField } from '../components/ui/form-field';
 import { Input } from '../components/ui/input';
@@ -21,6 +22,7 @@ const steps = ['Account', 'Profile', 'Confirm'];
 export default function SignUp() {
 	const { client, setUser } = useSupabase();
 	const { enqueueSnackbar } = useSnackbar();
+	const socialError = (error: Error) => enqueueSnackbar(error.message, { variant: 'error' });
 	const buttonRef = React.useRef<HTMLButtonElement>(null);
 	let [searchParams] = useSearchParams();
 
@@ -96,15 +98,25 @@ export default function SignUp() {
 				<h1 className='mt-3 text-center text-2xl font-semibold tracking-tight'>Create your Giftamizer Account</h1>
 
 				<div className='mt-4 flex w-full max-w-sm flex-col gap-4'>
-					<div className='flex justify-center'>
+					<div className='flex justify-center gap-3'>
 						<button
 							type='button'
-							onClick={() => signInWithGoogle(safeRedirect(redirectTo))}
-							disabled={window.location.host !== 'giftamizer.com'}
+							onClick={() => signInWithGoogle(safeRedirect(redirectTo)).catch(socialError)}
+							disabled={!canUseGoogle}
 							className='flex size-11 cursor-pointer items-center justify-center rounded-full border border-border transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none'
 						>
-							<GoogleIcon className='size-6' style={window.location.host !== 'giftamizer.com' ? { opacity: 0.15 } : undefined} />
+							<GoogleIcon className='size-6' style={!canUseGoogle ? { opacity: 0.15 } : undefined} />
 						</button>
+						{canUseApple && (
+							<button
+								type='button'
+								aria-label='Sign in with Apple'
+								onClick={() => signInWithApple().catch(socialError)}
+								className='flex size-11 cursor-pointer items-center justify-center rounded-full border border-border transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50'
+							>
+								<AppleIcon className='size-6' />
+							</button>
+						)}
 					</div>
 
 					<Stepper steps={steps} activeStep={activeStep} className='my-2' />
