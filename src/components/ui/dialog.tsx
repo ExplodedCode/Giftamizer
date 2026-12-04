@@ -69,14 +69,20 @@ function DialogContent({
 					onInteractOutside?.(event);
 				}}
 				className={cn(
-					'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg',
+					// centered in the space between the status bar (--sat) and the gesture bar (--sab)
+					'fixed top-[calc(50%+(var(--sat)-var(--sab))/2)] left-1/2 z-50 flex max-h-[calc(100dvh-2rem-var(--sat)-var(--sab))] w-full -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg',
 					'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
 					size === 'sm' && 'max-w-sm',
 					size === 'default' && 'max-w-lg',
 					size === 'lg' && 'max-w-2xl',
 					size === 'xl' && 'max-w-4xl',
-					fullScreenOnMobile &&
-						'max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-screen max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0',
+					fullScreenOnMobile && [
+						'max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-screen max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none',
+						// Keep clear of the status bar, gesture bar and cutouts with a solid card-colored border as wide as each one.
+						// A border adds to whatever padding the dialog uses (some use p-0), sits outside the scrolling area so
+						// nothing scrolls under the status bar, and moves the corner X down with it. 0 on a plain website.
+						'max-md:border-card max-md:border-t-[length:var(--sat)] max-md:border-r-[length:var(--sar)] max-md:border-b-[length:var(--sab)] max-md:border-l-[length:var(--sal)]',
+					],
 					className
 				)}
 				{...props}

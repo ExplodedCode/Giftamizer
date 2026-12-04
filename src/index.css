@@ -126,6 +126,25 @@ body {
 	overflow: overlay;
 }
 
+/* Notch, status bar, home indicator. The page draws behind them and pads itself, so a see-through
+   header shows under the status bar.
+   Android: the SystemBars plugin (insetsHandling: 'css') measures the real system-bar and cutout
+   insets natively and writes them here as --safe-area-inset-* (in CSS px), on every device and
+   whenever they change (rotation, keyboard). env() only covers the moment before that arrives.
+   iOS and browsers: env(). Both are 0 on a plain website. */
+:root {
+	--sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+	--sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+	--sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+	--sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+/* No rubber-band scrolling past the ends, and no double-tap-zoom delay. */
+html {
+	overscroll-behavior: none;
+	touch-action: manipulation;
+}
+
 /* --- Global styles migrated from public/index.html (behavior-preserving) --- */
 
 ::-webkit-scrollbar {

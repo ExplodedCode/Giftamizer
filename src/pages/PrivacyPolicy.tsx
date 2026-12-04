@@ -5,11 +5,12 @@ import { Link } from 'react-router-dom';
 import Copyright from './Copyright';
 import { GiftIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
+import { externalLinkProps } from '../lib/externalLink';
 
 function PrivacyPolicy() {
 	return (
 		<div className='min-h-dvh bg-background'>
-			<header className='sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-sm'>
+			<header className='sticky top-0 z-40 border-b border-border bg-background/80 pt-[var(--sat)] pr-[var(--sar)] pl-[var(--sal)] backdrop-blur-sm'>
 				<div className='mx-auto flex h-16 max-w-4xl items-center justify-between px-4'>
 					<Link to='/' className='flex items-center gap-2'>
 						<GiftIcon className='size-7 text-primary' />
@@ -44,7 +45,7 @@ function PrivacyPolicy() {
 					<p>The app does use third party services that may collect information used to identify you.</p> <p>Link to privacy policy of third party service providers used by the app</p>
 					<ul>
 						<li>
-							<a href='https://www.google.com/policies/privacy/' target='_blank' rel='noopener noreferrer'>
+							<a {...externalLinkProps('https://www.google.com/policies/privacy/')}>
 								Google
 							</a>
 						</li>

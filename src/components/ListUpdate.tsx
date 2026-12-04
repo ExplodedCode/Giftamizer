@@ -103,7 +103,7 @@ export default function ListUpdate({ list, onClose }: ListUpdateProps) {
 								Cancel
 							</Button>
 
-							<Button onClick={handleSave} disabled={name.trim().length === 0} loading={updateLists.isLoading}>
+							<Button requiresOnline onClick={handleSave} disabled={name.trim().length === 0} loading={updateLists.isLoading}>
 								Save
 								<Save />
 							</Button>

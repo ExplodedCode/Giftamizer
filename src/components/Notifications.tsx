@@ -2,7 +2,7 @@ import * as React from 'react';
 import { SnackbarKey, useSnackbar } from '../lib/snackbar';
 import moment from 'moment';
 
-import { useGetGroups, useSupabase } from '../lib/useSupabase';
+import { useGetGroups, useRealtime, useSupabase } from '../lib/useSupabase';
 import { NotificationType } from '../lib/useSupabase/types';
 
 import { TransitionGroup } from 'react-transition-group';
@@ -95,50 +95,47 @@ export default function Notifications() {
 	const [notifications, setNotifications] = React.useState<NotificationType[] | undefined>(undefined);
 
 
+	const getNotifications = React.useCallback(async () => {
+		const { data, error } = await client.from('notifications').select(`*`).eq('user_id', user.id).order('created_at', { ascending: false });
+
+		if (error) console.log(error);
+
+		setNotifications(data! as NotificationType[]);
+	}, [client, user]);
+
 	React.useEffect(() => {
-		const getNotifications = async () => {
-			const { data, error } = await client.from('notifications').select(`*`).eq('user_id', user.id).order('created_at', { ascending: false });
+		getNotifications();
+	}, [getNotifications]);
 
-			if (error) console.log(error);
+	useRealtime({ table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+		if (payload.eventType === 'INSERT') {
+			const action = (snackbarId: SnackbarKey | undefined) => (
+				<React.Fragment>
+					<Button
+						variant='secondary'
+						size='sm'
+						onClick={() => {
+							notificationBtnRef.current?.click();
+							closeSnackbar(snackbarId);
+						}}
+					>
+						View
+					</Button>
+					<button type='button' aria-label='close' className='cursor-pointer rounded-md p-1 opacity-70 hover:opacity-100' onClick={() => closeSnackbar(snackbarId)}>
+						<X className='size-4' />
+					</button>
+				</React.Fragment>
+			);
 
-			setNotifications(data! as NotificationType[]);
-		};
-
-		client
-			.channel(`public:notifications:user_id=eq.${user.id}`)
-			.on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-				if (payload.eventType === 'INSERT') {
-					const action = (snackbarId: SnackbarKey | undefined) => (
-						<React.Fragment>
-							<Button
-								variant='secondary'
-								size='sm'
-								onClick={() => {
-									notificationBtnRef.current?.click();
-									closeSnackbar(snackbarId);
-								}}
-							>
-								View
-							</Button>
-							<button type='button' aria-label='close' className='cursor-pointer rounded-md p-1 opacity-70 hover:opacity-100' onClick={() => closeSnackbar(snackbarId)}>
-								<X className='size-4' />
-							</button>
-						</React.Fragment>
-					);
-
-					enqueueSnackbar(payload.new.title, {
-						variant: 'default',
-						persist: true,
-						action: action,
-					});
-				}
-
-				getNotifications();
-			})
-			.subscribe();
+			enqueueSnackbar(payload.new.title, {
+				variant: 'default',
+				persist: true,
+				action: action,
+			});
+		}
 
 		getNotifications();
-	}, [client, closeSnackbar, enqueueSnackbar, user]);
+	});
 
 	const handleOpen = async () => {
 		setOpen(true);

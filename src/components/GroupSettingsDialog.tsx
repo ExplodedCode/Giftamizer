@@ -32,6 +32,8 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { LabeledSwitch } from './ui/switch';
 import { SimpleTooltip } from './ui/tooltip';
 import { UserAvatar } from './ui/avatar';
+import { Share } from '@capacitor/share';
+import { isNative, shareOrigin } from '../lib/platform';
 
 interface RenderItemOptionsProps {
 	member: Member;
@@ -281,20 +283,21 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 
 	//
 	// link invite
-	const inviteURL = `${window.location.protocol}//${window.location.host}/group-invite/${group.id}`;
+	const inviteURL = `${shareOrigin}/group-invite/${group.id}`;
+	const shareText = `Join Giftamizer! An online gift registry and shopping platform. Giftamizer makes it easy for friends and family to find the perfect gifts for your special occasions.`;
 	const handleSharing = async () => {
-		if (navigator.share) {
-			try {
-				await navigator.share({
-					url: inviteURL,
-					text: `Join Giftamizer! An online gift registry and shopping platform. Giftamizer makes it easy for friends and family to find the perfect gifts for your special occasions.`,
-				});
-			} catch (error) {
-				if (String(error).includes('Share canceled')) return;
-				enqueueSnackbar(`Oops! I couldn't share to the world because: ${error}`, { variant: 'error' });
-			}
-		} else {
+		if (!isNative && !navigator.share) {
 			enqueueSnackbar(`Web share is currently not supported on this browser. `, { variant: 'error' });
+			return;
+		}
+
+		try {
+			if (isNative) await Share.share({ url: inviteURL, text: shareText, dialogTitle: 'Invite to Giftamizer' });
+			else await navigator.share({ url: inviteURL, text: shareText });
+		} catch (error) {
+			// closing the share sheet rejects with a different message on each platform
+			if (/cancel|abort|dismiss/i.test(String(error))) return;
+			enqueueSnackbar(`Oops! I couldn't share to the world because: ${error}`, { variant: 'error' });
 		}
 	};
 
@@ -367,7 +370,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 							<Collapse in={inviteLink}>
 								<div className='flex items-center gap-1 pt-1'>
 									<FormField label='Invitation Link' className='min-w-0 flex-1'>
-										<Input disabled value={inviteURL.replace(`${window.location.protocol}//`, '')} className='h-8 text-xs' />
+										<Input disabled value={inviteURL.replace(/^https?:\/\//, '')} className='h-8 text-xs' />
 									</FormField>
 									<SimpleTooltip title='Share Invitation'>
 										<button
@@ -425,21 +428,21 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 						<div className='flex flex-wrap items-center justify-between gap-2'>
 							<div className='flex flex-wrap items-center gap-2'>
 								{owner && (
-									<Button variant='destructive' onClick={handleDeleteOpen} loading={membersLoading}>
+									<Button requiresOnline variant='destructive' onClick={handleDeleteOpen} loading={membersLoading}>
 										Delete
 										<Trash2 />
 									</Button>
 								)}
 
 								{!changed && (members?.filter((m) => m.owner).length !== 0 || !owner) && (
-									<Button variant='destructive' onClick={handleLeaveOpen} loading={leaveGroup.isLoading}>
+									<Button requiresOnline variant='destructive' onClick={handleLeaveOpen} loading={leaveGroup.isLoading}>
 										Leave Group
 										<LogOut />
 									</Button>
 								)}
 
 								{secretSanta?.status === SecretSantaStatus.On && owner && (
-									<Button variant='destructive' onClick={handleSecretSantaOpen} disabled={changed}>
+									<Button requiresOnline variant='destructive' onClick={handleSecretSantaOpen} disabled={changed}>
 										Secret Santa
 										<Trash2 />
 									</Button>
@@ -453,12 +456,12 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 								{owner && (
 									<>
 										{selectedInviteUsers.length === 0 ? (
-											<Button onClick={handleSave} loading={membersLoading || updateGroup.isLoading} disabled={!changed || name.trim().length <= 0}>
+											<Button requiresOnline onClick={handleSave} loading={membersLoading || updateGroup.isLoading} disabled={!changed || name.trim().length <= 0}>
 												Save
 												<Save />
 											</Button>
 										) : (
-											<Button onClick={handleInvite} loading={membersLoading || inviteToGroup.isLoading}>
+											<Button requiresOnline onClick={handleInvite} loading={membersLoading || inviteToGroup.isLoading}>
 												Invite
 												<Send />
 											</Button>

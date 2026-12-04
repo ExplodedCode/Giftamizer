@@ -83,7 +83,7 @@ function RenderListItem({ list, handleListEdit, overlay }: RenderListItemProps) 
 			</button>
 
 			{list.groups.length === 0 && handleListEdit && (
-				<Button {...noDragProps} variant='outline' size='sm' className='shrink-0' onClick={() => handleListEdit(list)}>
+				<Button {...noDragProps} requiresOnline variant='outline' size='sm' className='shrink-0' onClick={() => handleListEdit(list)}>
 					<Share2 />
 					Share
 				</Button>

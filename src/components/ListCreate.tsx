@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOnline } from '../lib/connectivity';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 import { useSupabase } from '../lib/useSupabase';
@@ -30,6 +31,7 @@ export default function CreateList() {
 	const { data: groups } = useGetGroups();
 
 	const open = location.hash === '#new-list';
+	const online = useOnline();
 
 	const [name, setName] = React.useState('');
 	const [selectedGroups, setSelectedGroups] = React.useState<Omit<GroupType, 'image_token' | 'my_membership'>[]>([]);
@@ -65,8 +67,9 @@ export default function CreateList() {
 			<button
 				type='button'
 				aria-label='add'
+				disabled={!online}
 				onClick={() => navigate('#new-list')}
-				className='fixed right-2 bottom-20 z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-all outline-none hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
+				className='fixed right-[max(0.5rem,var(--sar))] bottom-[calc(5rem+var(--sab))] z-30 flex size-14 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg disabled:pointer-events-none disabled:opacity-40 transition-all outline-none hover:bg-primary-hover hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 md:right-4 md:bottom-4'
 			>
 				<ListPlus className='size-6' />
 			</button>
@@ -117,7 +120,7 @@ export default function CreateList() {
 								Cancel
 							</Button>
 
-							<Button onClick={handleCreate} disabled={name.trim().length === 0} loading={createList.isLoading}>
+							<Button requiresOnline onClick={handleCreate} disabled={name.trim().length === 0} loading={createList.isLoading}>
 								Create
 								<Plus />
 							</Button>
