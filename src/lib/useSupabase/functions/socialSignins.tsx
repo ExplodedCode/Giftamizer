@@ -39,7 +39,9 @@ const initSocialLogin = () => {
 	socialLoginReady ??= SocialLogin.initialize({
 		google: { webClientId: GOOGLE_WEB_CLIENT_ID, iOSClientId: GOOGLE_IOS_CLIENT_ID, mode: 'online' },
 		// Android has no native Apple sign-in, and the plugin rejects an empty apple block there
-		...(platform === 'ios' ? { apple: {} } : {}),
+		// useProperTokenExchange makes Apple's one-time authorization code come back with the sign-in, so
+		// it can be kept for revoking the Apple token when the account is deleted (see linkAppleAccount)
+		...(platform === 'ios' ? { apple: { useProperTokenExchange: true } } : {}),
 	});
 	return socialLoginReady;
 };
@@ -81,6 +83,20 @@ export const signInWithGoogle = async (redirectTo?: string) => {
 	await Browser.open({ url: data.url });
 };
 
+/**
+ * Apple requires the app to revoke a person's Apple token when they delete their account. The backend
+ * trades this one-time code for a token it can revoke later. Best effort: signing in must not fail over it.
+ */
+const linkAppleAccount = async (code: string | undefined) => {
+	if (!code) return;
+	try {
+		const { error } = await supabase.functions.invoke('apple-link', { body: { action: 'link', code } });
+		if (error) console.error('Could not link the Apple token', error);
+	} catch (error) {
+		console.error('Could not link the Apple token', error);
+	}
+};
+
 export const signInWithApple = async () => {
 	try {
 		await initSocialLogin();
@@ -90,6 +106,8 @@ export const signInWithApple = async () => {
 
 		const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: result.idToken, nonce: nonce.raw });
 		if (error) throw error;
+
+		await linkAppleAccount(result.authorizationCode);
 
 		// Apple only sends the name the first time someone authorizes the app, and the identity token
 		// does not carry it, so save it now or the profile stays blank.
