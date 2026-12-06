@@ -87,6 +87,9 @@ export default function Account() {
 	const [saveStatus, setSaveStatus] = React.useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
 	const deleteOpen = location.hash === '#my-account-delete';
+	// A second tap while the delete is running would hit an account that is already gone
+	const [deleting, setDeleting] = React.useState(false);
+	const deletingRef = React.useRef(false);
 
 	//
 	// Privacy: "Request my data" exports
@@ -244,6 +247,10 @@ export default function Account() {
 	}, [image, home, enableFeed, enableLists, enableArchive, enableTrash, enableSnowFall, emailPromotional, emailInvites, flushSave]);
 
 	const handleDelete = async () => {
+		if (deletingRef.current) return;
+		deletingRef.current = true;
+		setDeleting(true);
+
 		const { data, error } = await client.functions.invoke('delete', {
 			body: {
 				user_id: user.id,
@@ -255,6 +262,8 @@ export default function Account() {
 			enqueueSnackbar(`Unable to delete your account. ${error}`, {
 				variant: 'error',
 			});
+			deletingRef.current = false;
+			setDeleting(false);
 		}
 
 		if (data === 'ok') {
@@ -527,6 +536,7 @@ export default function Account() {
 				description={<b>This action is permanent! All user data will be deleted.</b>}
 				confirmText='Yes Delete my Account'
 				destructive
+				loading={deleting}
 				onConfirm={() => {
 					// same guard as the old dialog's disabled confirm button
 					if (groupsWithoutCoOwner && groupsWithoutCoOwner.length === 0) handleDelete();
