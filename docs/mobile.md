@@ -47,6 +47,11 @@ The app draws edge to edge, and the page pads itself. That way the landing page'
   - Native sign-in needs OAuth clients in the Google Cloud project that owns the web client (`giftamizer`): one **iOS** client (bundle ID + team), and one **Android** client per signing key, each with package `com.giftamizer.giftamizer` and that key's SHA-1: the Play App Signing key (store installs; Play Console > App signing) and the upload key (sideloaded builds). Android signs in with the web client ID as the audience, so the backend needs no change for it.
   - iOS: set `REACT_APP_GOOGLE_IOS_CLIENT_ID`, and keep the reversed client ID (`com.googleusercontent.apps.<id>`) as a URL scheme in `Info.plist`. Add the iOS client ID to the backend's `GOOGLE_CLIENT_ID`, comma-separated after the web client.
 - Sign in with Apple is shown on iOS only (App Store guideline 4.8). The backend needs the `APPLE_*` variables from `Giftamizer-Supabase/.env.example`.
+  - The plugin is initialised with `useProperTokenExchange: true` so Apple's one-time authorization code comes back with the sign-in. `signInWithApple` sends it to the backend's `apple-link` function, which keeps the refresh token. Deleting the account (My Account > Danger Zone) makes the backend revoke that token with Apple, as App Store guideline 5.1.1(v) requires. Linking is best effort: a failure is logged and never blocks sign-in.
+  - Apple's token endpoint only accepts a key created with **Sign in with Apple** enabled for the app's App ID. The APNs push key (`Giftamizer Push`) is a different key and gets `invalid_client`. The backend README has the details.
+  - Apple's identity token carries no name. The app saves the name Apple returns on first authorisation, and the backend stores an empty name when there is none (`0026-signup-without-name.sql`).
+  - Testing it: use an iPhone or a simulator signed into an Apple ID. Error `AuthorizationError 1000` means the app has no Sign in with Apple entitlement (a build with code signing turned off has none; for the simulator build with `CODE_SIGN_IDENTITY="-"`) or the simulator has no Apple ID. A device build needs the signing key in the login keychain, so build from the Mac's desktop session rather than over SSH. To prove the revoke, check Apple still accepts the stored refresh token before deleting the account and answers `invalid_grant` after.
+  - Deleting an account twice quickly is harmless: the confirm button shows it is busy, and the backend answers ok if the user is already gone.
 - Password reset emails link straight to `https://giftamizer.com/recover?token_hash=...`, so the link opens the app through a universal/app link when installed. This needs the backend `mobile` branch's email template.
 
 ## Links that open the app
@@ -80,7 +85,7 @@ On Windows, `cap sync` writes that symlink's path in `Package.swift` with a back
 
 ## Updating the app without a store release (over the air)
 
-The apps carry a full copy of the web app and check our own backend for a newer one. No Capgo account or server is involved: `@capgo/capacitor-updater` only needs the one endpoint `app-update` (Giftamizer-Supabase `volumes/functions/app-update`). It is pinned to 8.54.2, which declares Capacitor 8 but compiled on Android with Capacitor 9; iOS is untested.
+The apps carry a full copy of the web app and check our own backend for a newer one. No Capgo account or server is involved: `@capgo/capacitor-updater` only needs the one endpoint `app-update` (Giftamizer-Supabase `volumes/functions/app-update`). It is pinned to 8.54.2, which declares Capacitor 8 but compiled on Android with Capacitor 9. On iOS the first published build (2026-12-06) was checked on a real iPhone: it asked `app-update`, downloaded the zip from the signed URL and switched on the next foreground.
 
 **Ship a web change** (new screens, fixes, sorting, anything under `src/`):
 
@@ -95,6 +100,9 @@ Build with the same `REACT_APP_*` values as the store build. Phones pick it up t
 - `npm run ota:publish -- --min-native 1.2.0` only offers the build to apps whose native version is 1.2.0 or newer. **Use this whenever a change needs native code** (a new plugin, permission or entitlement), then ship the store build; older apps keep their current web build instead of breaking.
 - `npm run ota:publish -- --pause` stops offering updates.
 - A new store build starts from the web code inside it, and updates apply again on top.
+- **What needs a store build:** only native changes (a new plugin, permission, entitlement or Info.plist key). Options passed to a plugin from JavaScript, such as `useProperTokenExchange`, are web code and ship over the air.
+- **Build the update with the store build's values.** Besides `REACT_APP_SUPABASE_URL` and `REACT_APP_SUPABASE_ANON_KEY`, set `REACT_APP_GOOGLE_NATIVE=true` and the Google client IDs (the defaults are in `ios/App/ci_scripts/ci_post_clone.sh`). Leaving the iOS client ID out would turn native Google sign-in off on iOS.
+- **Telling which build a phone runs:** My Account shows the store version and the web build at the bottom (`built-in` is the web app that shipped in the store build; anything else was installed over the air). On the server, a phone that updated shows as an `app-update` request followed by a download of `app-bundles/<version>.zip` in Kong's log, and later requests are answered "already up to date".
 - Backend setup: apply `0024-app-bundles.sql` to production, deploy the `app-update` function, and keep `main/index.ts` (it lets this one function through when `FUNCTIONS_VERIFY_JWT` is on). Old zips pile up in the `app-bundles` bucket; delete them in Studio when you like.
 - The zip is checked against a SHA-256 from the manifest and downloaded over a signed HTTPS URL. There is no code signing yet, so anyone with the service-role key can publish: treat it like a deploy key.
 
