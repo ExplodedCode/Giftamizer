@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CircleHelp, Download, Lightbulb, ListChecks, Sparkles, TriangleAlert } from 'lucide-react';
 
 import { TIP_IDS, useGetDataExports, useGetProfile, useGetTour, useRequestDataExport, useSupabase, useUpdateProfile, useUpdateTour } from '../lib/useSupabase';
+import AppVersion from '../components/AppVersion';
 import DataExportRow from '../components/DataExportRow';
 import EmailEditor from '../components/EmailEditor';
 import ImageCropper from '../components/ImageCropper';
@@ -525,6 +526,8 @@ export default function Account() {
 						{dataExports?.map((dataExport) => <DataExportRow key={dataExport.id} dataExport={dataExport} />)}
 					</div>
 				</div>
+
+				<AppVersion />
 			</div>
 
 			<ConfirmDialog
