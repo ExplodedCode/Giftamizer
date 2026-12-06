@@ -106,6 +106,18 @@ function PrivacyPolicy() {
 					under 13 has provided me with personal information, I immediately delete this from our servers. If you are a parent or guardian and you are aware that your child has provided us
 					with personal information, please contact me so that I will be able to do necessary actions.
 				</p>
+				<p id='delete-account'>
+					<strong>Deleting Your Account and Data</strong>
+				</p>
+				<p>You can delete your Giftamizer account at any time from the app or the website:</p>
+				<ul>
+					<li>Sign in, open Settings, scroll to the Danger Zone section, and choose Delete My Account.</li>
+					<li>If you own a group and nobody else co-owns it, you must add another owner or delete the group before you can delete your account.</li>
+				</ul>
+				<p>
+					Deleting your account permanently removes your profile, lists, items, photos, group memberships, notifications and push notification tokens. Backups are rotated automatically,
+					so remaining copies age out of them over time. To request deletion without signing in, contact me at evan@trowbridge.tech from the email address on your account.
+				</p>
 				<p>
 					<strong>Changes to This Privacy Policy</strong>
 				</p>
