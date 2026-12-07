@@ -16,6 +16,7 @@ import { Collapse } from '../components/ui/collapse';
 import { PageHeader } from '../components/ui/page-header';
 import { Spinner } from '../components/ui/spinner';
 import { SimpleTooltip } from '../components/ui/tooltip';
+import { StorageImage } from '../components/ui/storage-image';
 
 const memberCardClassName =
 	'group block w-full animate-in cursor-pointer overflow-hidden rounded-xl border border-border bg-card text-left shadow-xs transition-all outline-none fade-in zoom-in-95 fill-mode-backwards hover:shadow-md hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring';
@@ -45,7 +46,7 @@ function RenderSelfCard({ profile, userId, navigate }: RenderSelfCardProps) {
 			<button type='button' aria-label='Preview what this group sees of your items' onClick={() => navigate(`/groups/${groupID}/${userId}`)} className={memberCardClassName}>
 				<div className='relative flex h-[250px] w-full items-center justify-center overflow-hidden bg-primary'>
 					{profile?.image ? (
-						<img src={profile.image} alt={name} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
+						<StorageImage src={profile.image} alt={name} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
 					) : (
 						<span className='text-[150px] leading-none font-medium text-primary-foreground'>{Array.from(String((profile?.first_name ?? '') + (profile?.last_name ?? '')).toUpperCase())[0] ?? '?'}</span>
 					)}
@@ -81,7 +82,7 @@ function RenderMember({ index, member, mine, navigate }: RenderMemberProps) {
 			>
 				<div className='relative flex h-[250px] w-full items-center justify-center overflow-hidden bg-primary'>
 					{member.profile.image ? (
-						<img src={member.profile.image} alt={`${member.profile.first_name} ${member.profile.last_name}`} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
+						<StorageImage src={member.profile.image} alt={`${member.profile.first_name} ${member.profile.last_name}`} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
 					) : (
 						<span className='text-[150px] leading-none font-medium text-primary-foreground'>{Array.from(String(member.profile.first_name + member.profile.last_name).toUpperCase())[0]}</span>
 					)}

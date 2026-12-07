@@ -20,6 +20,7 @@ import { Skeleton } from './ui/skeleton';
 import { SimpleTooltip } from './ui/tooltip';
 import { UserAvatar } from './ui/avatar';
 import { externalLinkProps } from '../lib/externalLink';
+import { StorageImage } from './ui/storage-image';
 
 export type ItemCardProps = {
 	index: number;
@@ -112,7 +113,7 @@ export default function ItemCard({ index, item, editable, showStatus, overlay }:
 							}}
 							className='relative z-10 size-24 shrink-0 cursor-zoom-in self-start overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:size-30'
 						>
-							<img alt={item.name} src={images[0].url} loading='lazy' decoding='async' draggable={false} className='size-full object-cover' />
+							<StorageImage alt={item.name} src={images[0].url} loading='lazy' decoding='async' draggable={false} className='size-full object-cover' />
 
 							{images.length > 1 && (
 								<span className='absolute right-1 bottom-1 flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white'>
@@ -222,7 +223,7 @@ export default function ItemCard({ index, item, editable, showStatus, overlay }:
 					<DialogContent size='lg' hideCloseButton className='overflow-hidden p-0'>
 						<div className='relative'>
 							<SimpleTooltip title='Click to hide image' side='top'>
-								<img src={images[galleryIndex]?.url ?? ''} alt={item.name} className='w-full cursor-zoom-out' onClick={() => setGalleryOpen(false)} />
+								<StorageImage src={images[galleryIndex]?.url ?? ''} alt={item.name} className='w-full cursor-zoom-out' onClick={() => setGalleryOpen(false)} />
 							</SimpleTooltip>
 	
 							{images.length > 1 && (

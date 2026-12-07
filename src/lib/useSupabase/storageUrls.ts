@@ -73,6 +73,65 @@ export async function getSignedUrls(client: SupabaseClient, bucket: string, requ
 	return urls;
 }
 
+//#region Expired URL recovery
+//
+// A signed URL only works until its token's `exp`. The app keeps loaded data on
+// the device for offline use (see index.tsx), and a tab can stay open for hours,
+// so a URL can be handed to an <img> long after it was signed. These helpers read
+// the expiry straight from the URL and sign a fresh one (see useRefreshingSrc).
+
+const SIGNED_URL_PATH = /\/object\/sign\/([^/]+)\/(.+)$/;
+const EXPIRY_SKEW_MS = 30 * 1000;
+
+type SignedUrlParts = { bucket: string; path: string; exp: number | null };
+
+/** The bucket, file path and expiry a signed storage URL points at; null for anything else (data: URLs, local assets, other hosts' images). */
+export function parseSignedUrl(url: string): SignedUrlParts | null {
+	try {
+		const parsed = new URL(url, window.location.origin);
+		const match = SIGNED_URL_PATH.exec(parsed.pathname);
+		const token = parsed.searchParams.get('token');
+		if (!match || !token) return null;
+
+		let exp: number | null = null;
+		try {
+			const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+			if (typeof payload.exp === 'number') exp = payload.exp * 1000;
+		} catch {
+			// unreadable token: treat the expiry as unknown and rely on the load error instead
+		}
+		return { bucket: match[1], path: decodeURIComponent(match[2]), exp };
+	} catch {
+		return null;
+	}
+}
+
+/** True when the URL is a signed storage URL whose token has run out (or is about to). */
+export function isExpiredSignedUrl(url: string): boolean {
+	const parts = parseSignedUrl(url);
+	return !!parts && parts.exp !== null && parts.exp - Date.now() < EXPIRY_SKEW_MS;
+}
+
+const resigning = new Map<string, Promise<string | undefined>>();
+
+/** Signs a new URL for the file an old signed URL pointed at. Shared between images asking at the same moment. */
+export function resignUrl(client: SupabaseClient, url: string): Promise<string | undefined> {
+	const parts = parseSignedUrl(url);
+	if (!parts) return Promise.resolve(undefined);
+
+	const key = cacheKey(parts.bucket, parts.path);
+	let pending = resigning.get(key);
+	if (!pending) {
+		// the cached entry may be the very URL that just failed, so it must not be handed back
+		invalidateSignedUrls(parts.bucket, [parts.path]);
+		pending = getSignedUrl(client, parts.bucket, parts.path).finally(() => resigning.delete(key));
+		resigning.set(key, pending);
+	}
+	return pending;
+}
+
+//#endregion
+
 // Items live in the 'items' bucket at "{itemId}/{itemImagesId}" - these two
 // helpers collect every such path across a batch of items (for one shared
 // getSignedUrls call, versioned by the item's updated_at) and then resolve a
