@@ -87,15 +87,33 @@ On Windows, `cap sync` writes that symlink's path in `Package.swift` with a back
 
 The apps carry a full copy of the web app and check our own backend for a newer one. No Capgo account or server is involved: `@capgo/capacitor-updater` only needs the one endpoint `app-update` (Giftamizer-Supabase `volumes/functions/app-update`). It is pinned to 8.54.2, which declares Capacitor 8 but compiled on Android with Capacitor 9. On iOS the first published build (2026-12-06) was checked on a real iPhone: it asked `app-update`, downloaded the zip from the signed URL and switched on the next foreground.
 
-**Ship a web change** (new screens, fixes, sorting, anything under `src/`):
+**Ship a web change** (new screens, fixes, sorting, anything under `src/`). Do it from a clean, up-to-date `main`, after the change is merged: the version name ends in the commit (`5.1.2-ota.<yyyymmddhhmm>.<commit>`), and that is how you tell later which code a phone has.
 
 ```sh
+# 1. be on merged main
+git checkout main && git pull
+
+# 2. the prod values. The two keys live in /giftamizer/backend/.env on the server (host `trowbox`); never commit them
+KEYS=$(ssh trowbox "grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' /giftamizer/backend/.env")
+export REACT_APP_SUPABASE_ANON_KEY=$(echo "$KEYS" | grep '^ANON_KEY=' | cut -d= -f2-)
+export SUPABASE_SERVICE_ROLE_KEY=$(echo "$KEYS" | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2-)
 export SUPABASE_URL=https://api.giftamizer.com
-export SUPABASE_SERVICE_ROLE_KEY=...   # never commit this
-npm run ota:publish                    # build, zip, upload, make it current
+export REACT_APP_SUPABASE_URL=https://api.giftamizer.com
+export REACT_APP_GOOGLE_NATIVE=true
+export REACT_APP_GOOGLE_IOS_CLIENT_ID=...   # the defaults are in ios/App/ci_scripts/ci_post_clone.sh
+export REACT_APP_GOOGLE_WEB_CLIENT_ID=...
+
+# 3. build, zip, upload, make it current
+npm run ota:publish
 ```
 
-Build with the same `REACT_APP_*` values as the store build. Phones pick it up the next time the app comes to the foreground, download it in the background, and switch on the following foreground. The new build must start and call `notifyAppReady()` (done in `NativeBridge`) within 15 seconds, otherwise the phone rolls back to the previous build on its own.
+It ends with `Published 5.1.2-ota.<stamp>.<commit>`. That is the whole release: nothing else to deploy for the apps. (The website is separate: build and start the frontend image on trowbox, see `/giftamizer/deploy.md`. Do both when a change should reach the web and the apps.)
+
+Phones pick it up the next time the app comes to the foreground, download it in the background, and switch on the following foreground, so allow two or three openings. The new build must start and call `notifyAppReady()` (done in `NativeBridge`) within 15 seconds, otherwise the phone rolls back to the previous build on its own.
+
+**Check it landed:** open My Account on a phone; the last line should end in the new commit (`… web build 5.1.2-ota.<stamp>.<commit>`). A phone that is still on an older build shows the older commit.
+
+**Roll back:** publish the previous good commit again (`git checkout <commit>` then the same steps; each publish becomes the current one), or `npm run ota:publish -- --pause` to stop offering updates.
 
 - `npm run ota:publish -- --min-native 1.2.0` only offers the build to apps whose native version is 1.2.0 or newer. **Use this whenever a change needs native code** (a new plugin, permission or entitlement), then ship the store build; older apps keep their current web build instead of breaking.
 - `npm run ota:publish -- --pause` stops offering updates.
