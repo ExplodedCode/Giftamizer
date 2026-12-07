@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 
 import { UserAvatar } from './ui/avatar';
 import { Chip } from './ui/chip';
+import { StorageImage } from './ui/storage-image';
 
 type Named = { first_name?: string | null; last_name?: string | null } | null | undefined;
 
@@ -164,7 +165,7 @@ export default function FeedEventRow({ event, isNew }: { event: FeedEvent; isNew
 				</div>
 			</div>
 
-			{thumbnail && <img src={thumbnail} alt='' loading='lazy' className='size-12 shrink-0 rounded-lg border border-border object-cover' />}
+			{thumbnail && <StorageImage src={thumbnail} alt='' loading='lazy' className='size-12 shrink-0 rounded-lg border border-border object-cover' />}
 			{isNew && <span className='mt-1 size-2.5 shrink-0 rounded-full bg-primary' aria-label='New' />}
 		</Link>
 	);

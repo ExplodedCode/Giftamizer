@@ -23,6 +23,7 @@ import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
 import { LinearProgress } from './ui/spinner';
 import { SimpleTooltip } from './ui/tooltip';
+import { StorageImage } from './ui/storage-image';
 
 interface ItemCreateProps {
 	/** Lists preselected when the dialog opens: the current list, or every list shared with a group. */
@@ -207,7 +208,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 													added ? 'border-primary' : 'border-border hover:border-primary/60'
 												)}
 											>
-												<img src={img} alt={`Image-${index}`} className='size-full object-cover' />
+												<StorageImage src={img} alt={`Image-${index}`} className='size-full object-cover' />
 											</button>
 										</SimpleTooltip>
 									);
