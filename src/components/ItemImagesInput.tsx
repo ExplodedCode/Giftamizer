@@ -14,6 +14,7 @@ import { remoteUrlToDataUrl } from '../lib/useSupabase/utils';
 import { cn } from '../lib/utils';
 import { SimpleTooltip } from './ui/tooltip';
 import { buzz } from '../lib/haptics';
+import { StorageImage } from './ui/storage-image';
 
 export const MAX_ITEM_IMAGES = 6;
 
@@ -182,7 +183,7 @@ export default function ItemImagesInput({ value, onChange, importedImage }: Item
 					<DragOverlay zIndex={1000}>
 						{activeImage ? (
 							<div className='aspect-square w-full scale-[1.04] cursor-grabbing overflow-hidden rounded-xl bg-muted shadow-2xl ring-2 ring-primary/40'>
-								{activeImage.url && <img src={activeImage.url} alt='' draggable={false} className='size-full object-cover' />}
+								{activeImage.url && <StorageImage src={activeImage.url} alt='' draggable={false} className='size-full object-cover' />}
 							</div>
 						) : null}
 					</DragOverlay>,

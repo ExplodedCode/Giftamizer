@@ -11,6 +11,7 @@ import { Archive, ChevronDown, ChevronUp, CircleHelp, ClipboardList, LogOut, Men
 
 import Notifications from './Notifications';
 import OfflineBanner from './OfflineBanner';
+import PullToRefresh from './PullToRefresh';
 import GettingStartedChecklist from './onboarding/GettingStartedChecklist';
 import { ProgressRing } from './onboarding/ProgressRing';
 import WelcomeDialog from './onboarding/WelcomeDialog';
@@ -484,6 +485,7 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 
 			{/* -------------------------------- Main -------------------------------- */}
 			<main className={cn('pt-[calc(3.5rem+var(--sat))] pb-[calc(5rem+var(--sab))] transition-[padding] duration-200 ease-in-out md:pb-8', drawerOpen ? MAIN_OPEN : MAIN_CLOSED)}><OfflineBanner />
+				<PullToRefresh />
 				{children}
 			</main>
 

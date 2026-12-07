@@ -14,6 +14,7 @@ import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { Spinner } from '../components/ui/spinner';
+import { StorageImage } from '../components/ui/storage-image';
 
 interface RenderGroupProps {
 	index: number;
@@ -36,7 +37,7 @@ function RenderGroup({ index, group, navigate, overlay }: RenderGroupProps) {
 			>
 				<div className='flex h-[250px] w-full items-center justify-center overflow-hidden bg-primary'>
 					{group.image ? (
-						<img src={group.image} alt={group.name} draggable={false} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
+						<StorageImage src={group.image} alt={group.name} draggable={false} className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
 					) : (
 						<span className='text-[150px] leading-none font-medium text-primary-foreground'>{Array.from(String(group.name).toUpperCase())[0]}</span>
 					)}
