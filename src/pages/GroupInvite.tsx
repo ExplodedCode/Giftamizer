@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { Backdrop } from '../components/ui/spinner';
 import { SimpleTooltip } from '../components/ui/tooltip';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
+import { StorageImage } from '../components/ui/storage-image';
 
 type GroupInvite = {
 	name: string;
@@ -82,7 +83,7 @@ export default function GroupInvitePage() {
 					<div className='flex w-full flex-col items-center bg-card px-6 py-16 sm:w-2/3 md:w-5/12'>
 						<div className='flex size-[150px] items-center justify-center overflow-hidden rounded-3xl bg-primary'>
 							{invite.image ? (
-								<img src={invite.image} alt={invite.name} className='size-full object-cover' />
+								<StorageImage src={invite.image} alt={invite.name} className='size-full object-cover' />
 							) : (
 								<span className='text-8xl font-medium text-primary-foreground'>{Array.from(String(invite.name).toUpperCase())[0]}</span>
 							)}
