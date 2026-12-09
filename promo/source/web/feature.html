@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Giftamizer Google Play feature graphic</title>
+<!--
+	Google Play feature graphic, 1024x500. Renders straight from disk, without the app or the dev stack:
+	the phone screens are cut out of promo/youtube-thumbnail.jpg and promo/youtube-banner.jpg, so remake those first if the app changes.
+	See "Google Play feature graphic" in promo/README.md for the command.
+	The middle stays clear of words and faces: Play draws a play button there when the listing has a promo video.
+-->
+<style>
+@font-face { font-family: Inter; src: url(../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1024px; height: 500px; overflow: hidden; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+body { position: relative; background: radial-gradient(560px 460px at 76% 46%, #10b981 0%, rgba(16, 185, 129, 0) 70%), linear-gradient(155deg, #04a777 0%, #059669 40%, #065f46 100%); }
+canvas { position: absolute; inset: 0; }
+.ghost { position: absolute; color: #fff; opacity: .05; }
+.brand { position: absolute; left: 52px; top: 90px; display: flex; align-items: center; gap: 12px; color: #fff; font-size: 34px; font-weight: 760; letter-spacing: -.035em; line-height: 1; }
+.brand svg { width: 40px; height: 40px; }
+h1 { position: absolute; left: 48px; top: 152px; color: #fff; font-size: 88px; line-height: .96; font-weight: 850; letter-spacing: -.055em; white-space: nowrap; }
+h1 em { font-style: normal; color: #fcd34d; }
+.sub { position: absolute; left: 52px; top: 350px; color: #fff; font-size: 25px; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; opacity: .95; }
+/* a phone cut out of a source image: `src` is that image's own pixel space, scaled and turned into place */
+.cut { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.cut .shot { position: absolute; left: 0; top: 0; filter: drop-shadow(0 30px 34px rgba(0, 0, 0, .42)) drop-shadow(0 10px 14px rgba(0, 0, 0, .3)); }
+.cut img { display: block; }
+.tag { position: absolute; display: flex; align-items: center; gap: 20px; background: #fff; color: #09090b; border-radius: 99px; font-size: 52px; font-weight: 750; letter-spacing: -.025em; padding: 22px 40px 22px 30px; white-space: nowrap; box-shadow: 0 30px 70px -18px rgba(0, 0, 0, .5); transform: rotate(-5deg); }
+.tag svg { width: 56px; height: 56px; stroke-width: 2.6; color: #e11d48; }
+</style>
+</head>
+<body>
+<canvas id="dots" width="1024" height="500"></canvas>
+<div class="ghost" style="left: 370px; top: 250px; width: 300px; transform: rotate(10deg)"></div>
+<div class="brand"><span class="mark" style="display:flex"></span>Giftamizer</div>
+<h1>Gift giving,<br /><em>sorted.</em></h1>
+<div class="sub">Shared wishlists. No duplicate gifts.</div>
+<canvas id="conf" width="1024" height="500"></canvas>
+
+<!-- Lists phone from the channel banner (2560x1440), peeking out behind -->
+<div class="cut" id="lists" style="width: 2560px; height: 1440px">
+	<svg width="0" height="0" style="position:absolute"><clipPath id="clip-lists" clipPathUnits="userSpaceOnUse"><rect x="1589.5" y="319.5" width="449" height="983.2" rx="76.5" transform="rotate(-5 1814 811.1)" /></clipPath></svg>
+	<div class="shot"><img src="../../youtube-banner.jpg" width="2560" height="1440" alt="" style="clip-path: url(#clip-lists)" /></div>
+</div>
+
+<!-- Secret Santa phone from the YouTube thumbnail (1920x1080), in front -->
+<div class="cut" id="santa" style="width: 1920px; height: 1080px">
+	<svg width="0" height="0" style="position:absolute"><clipPath id="clip-santa" clipPathUnits="userSpaceOnUse"><rect x="1173.5" y="93.5" width="557" height="1218.9" rx="90.5" transform="rotate(-5 1452 702.95)" /></clipPath></svg>
+	<div class="shot"><img src="../../youtube-thumbnail.jpg" width="1920" height="1080" alt="" style="clip-path: url(#clip-santa)" /></div>
+	<!-- drawn again over the one baked into the thumbnail, same place and size -->
+	<div class="tag" style="left: 1046px; top: 628px"><span class="shuffle" style="display:flex"></span>You got Ben!</div>
+</div>
+
+<script type="module">
+const GIFT = 'M314.6,155.9l45.4,77.2h-1.7h-93.9c-28.8,0-52.2-23.3-52.2-52.2s23.3-52.2,52.2-52.2h2.9 C286.7,128.8,304.8,139.1,314.6,155.9z M149.6,180.9c0,18.8,4.6,36.5,12.5,52.2h-54.2c-23.1,0-41.7,18.6-41.7,41.7v83.5 c0,23.1,18.6,41.7,41.7,41.7h584.2c23.1,0,41.7-18.6,41.7-41.7v-83.5c0-23.1-18.6-41.7-41.7-41.7h-54.2c8-15.6,12.5-33.4,12.5-52.2 c0-63.4-51.4-114.7-114.7-114.7h-2.9c-41.6,0-80.2,22-101.3,57.9L400,177.7l-31.4-53.5c-21.1-36-59.7-58-101.3-58h-2.9 C201,66.2,149.6,117.6,149.6,180.9z M587.8,180.9c0,28.8-23.3,52.2-52.2,52.2h-93.9H440l45.4-77.2c9.9-16.8,27.9-27.1,47.3-27.1h2.9 C564.4,128.8,587.8,152.1,587.8,180.9z M107.9,441.7v229.5c0,34.6,28,62.6,62.6,62.6h187.8V441.7H107.9z M441.7,733.8h187.8 c34.6,0,62.6-28,62.6-62.6V441.7H441.7V733.8z';
+const svg = `<svg viewBox="0 0 800 800" fill="currentColor"><path d="${GIFT}"/></svg>`;
+for (const e of document.querySelectorAll('.mark, .ghost')) e.innerHTML = svg;
+// lucide "shuffle", as in the app
+document.querySelector('.shuffle').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg>';
+
+// Put a cut-out phone in place: its centre (cx, cy) in the source image lands on (x, y) here, scaled by s and turned by `turn` degrees more.
+const put = (id, cx, cy, x, y, s, turn = 0) => {
+	document.getElementById(id).style.transform = `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${s}) translate(${-cx}px, ${-cy}px)`;
+};
+// the thumbnail cuts the Santa phone off at its own bottom edge (y 1080): keep that line below this frame's bottom
+put('lists', 1814, 811.1, 948, 292, 0.5, 13);
+put('santa', 1452, 702.95, 744, 330, 0.46);
+
+const rnd = (s) => {
+	const x = Math.sin(s * 127.1 + 311.7) * 43758.5453;
+	return x - Math.floor(x);
+};
+const d = document.getElementById('dots').getContext('2d');
+for (let i = 0; i < 46; i++) {
+	d.globalAlpha = 0.08 + 0.22 * rnd(i + 5);
+	d.fillStyle = '#fff';
+	d.beginPath();
+	d.arc(rnd(i + 1) * 1024, rnd(i + 2.2) * 500, 1.5 + rnd(i + 3) * 4, 0, 7);
+	d.fill();
+}
+// confetti round the phones, kept off the words and the middle
+const g = document.getElementById('conf').getContext('2d');
+const col = ['#fbbf24', '#f59e0b', '#fb7185', '#ffffff', '#34d399', '#7dd3fc'];
+for (let i = 0; i < 90; i++) {
+	const a = rnd(i + 0.4) * Math.PI * 2;
+	const r = 200 + rnd(i + 0.9) * 130;
+	const x = 790 + Math.cos(a) * r * 0.95;
+	const y = 250 + Math.sin(a) * r * 0.85;
+	if (x < 585 || x > 1020 || y < 4 || y > 496) continue;
+	g.save();
+	g.translate(x, y);
+	g.rotate(i * 1.3);
+	g.fillStyle = col[i % col.length];
+	const k = 6 + rnd(i + 0.2) * 7;
+	if (i % 3) g.fillRect(-k / 2, -k * 0.3, k, k * 0.6);
+	else {
+		g.beginPath();
+		g.arc(0, 0, k * 0.42, 0, 7);
+		g.fill();
+	}
+	g.restore();
+}
+</script>
+</body>
+</html>
