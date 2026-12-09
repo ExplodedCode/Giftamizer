@@ -9,6 +9,8 @@ Written for an AI agent. Read all of it before starting.
 | `youtube-thumbnail.jpg`, `youtube-short-cover.jpg` | Thumbnail for the landscape video, cover for the Short. Remake with `node render.mjs h thumb` and `node render.mjs v thumb` |
 | `youtube-banner.jpg`, `youtube-watermark.png` | Channel banner and video watermark. Remake with `node render.mjs h banner` and `node render.mjs h watermark`. Keep all banner text inside the middle 1546x423 |
 | `youtube-icon.png` | Channel icon (800x800, cropped to a circle by YouTube). Remake with `node render.mjs h icon` |
+| `google-play/feature-graphic.png` | Google Play feature graphic (1024x500, 24-bit PNG with no alpha). Source is `source/web/feature.html`; see "Google Play feature graphic" below |
+| `google-play/screenshots/` | Eight Google Play phone screenshots (1080x1920, 9:16), taken from the vertical video; see "Google Play phone screenshots" below |
 | `youtube.md` | Titles and descriptions for both uploads. The landscape cut is the main video and the vertical cut is a Short |
 | `source/` | Everything needed to record, score and render both again |
 
@@ -175,6 +177,36 @@ You can't listen to the audio. Say so, and report the levels.
 - **Not November to January:** the app only offers Snow Fall then. The take skips it by itself, so change the `settings` sub-line and ask the owner about the snow drawn behind the last two scenes (`drawSnow`).
 
 Once the owner approves a new version with changed sound, make it the new reference: convert the working `master.wav` to `source/soundtrack.flac` and copy `cues.json` over `source/approved-cues.json`. Update the tables above.
+
+## Google Play feature graphic
+
+`source/web/feature.html` needs neither the app nor the dev stack: it cuts its two phones out of `youtube-thumbnail.jpg` and `youtube-banner.jpg`, so remake those first if the screens have changed. It renders at 2x and is scaled down to the 1024x500 Play asks for. From the repo root, in Git Bash:
+
+```bash
+"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --hide-scrollbars --force-color-profile=srgb --force-device-scale-factor=2 --window-size=1024,500 --virtual-time-budget=4000 --user-data-dir="$TEMP/giftamizer-feature-edge" --screenshot="$TEMP/feature@2x.png" "file:///$(pwd -W)/promo/source/web/feature.html"
+ffmpeg -v error -y -i "$TEMP/feature@2x.png" -vf scale=1024:500:flags=lanczos -pix_fmt rgb24 promo/google-play/feature-graphic.png
+```
+
+Keep words and faces out of the middle: Play draws a play button there when the listing has a promo video. The "You got Ben!" tag is drawn again over the one baked into the thumbnail, so if the thumbnail moves it, move it in `feature.html` too.
+
+## Google Play phone screenshots
+
+`google-play/screenshots/` holds eight 1080x1920 (9:16) PNGs, each about 1 MB. Play allows up to 3840 px on a side and 8 MB per file. They are single frames of `giftamizer-promo-vertical-9x16.mp4`, each picked where the caption has settled, the camera is still, and no tap ripple is showing. Once the vertical cut is remade, take them again from the repo root, in Git Bash:
+
+```bash
+while read n t; do ffmpeg -v error -y -ss $t -i promo/giftamizer-promo-vertical-9x16.mp4 -frames:v 1 -pix_fmt rgb24 "promo/google-play/screenshots/$n.png"; done <<'EOF'
+01-wishlist 6.6
+02-paste-a-link 10.0
+03-lists 18.5
+04-groups 22.4
+05-claim 27.0
+06-no-spoilers 32.4
+07-shopping-list 35.4
+08-secret-santa 41.85
+EOF
+```
+
+The times are seconds into the video. If a scene has been retimed, look at the frames before reusing these times: `08-secret-santa` lands in the short gap after the names are drawn and before the confetti and the "Kids join in" caption.
 
 ## How it works, and traps already hit
 
