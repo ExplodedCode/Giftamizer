@@ -145,6 +145,18 @@ html {
 	touch-action: manipulation;
 }
 
+/* iOS (Safari and the Capacitor WKWebView) zooms the page when a text field under 16px is focused,
+   and stays zoomed afterwards, pushing buttons off screen. -webkit-touch-callout only exists on iOS,
+   so this leaves every other platform's field sizes alone. */
+@supports (-webkit-touch-callout: none) {
+	input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='button'], [type='submit']),
+	textarea,
+	select,
+	[contenteditable='true'] {
+		font-size: 16px;
+	}
+}
+
 /* --- Global styles migrated from public/index.html (behavior-preserving) --- */
 
 ::-webkit-scrollbar {
