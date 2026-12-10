@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import moment from 'moment';
-import { Gift, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Gift, RefreshCw } from 'lucide-react';
 
 import { useGetFeed, useGetGroups, useGetProfile, useMarkFeedSeen } from '../lib/useSupabase';
 import { FeedEvent, SecretSantaStatus } from '../lib/useSupabase/types';
-import { cn } from '../lib/utils';
+import { APP_SCROLL_ID, cn } from '../lib/utils';
 
 import FeedEventRow from '../components/FeedEventRow';
 import FeedFilter from '../components/FeedFilter';
@@ -123,7 +123,9 @@ function FeedPage() {
 			(entries) => {
 				if (entries[0]?.isIntersecting && !isFetchingNextPage) fetchNextPage();
 			},
-			{ rootMargin: '400px' },
+			// The page scrolls inside the layout's scroll box, not the window. Measuring against
+			// the window would ignore the 400px head start, since the box clips the sentinel.
+			{ root: document.getElementById(APP_SCROLL_ID), rootMargin: '400px' },
 		);
 		observer.observe(el);
 		return () => observer.disconnect();
@@ -195,9 +197,20 @@ function FeedPage() {
 							</section>
 						))}
 
-						<div ref={sentinel} className='flex h-10 items-center justify-center'>
-							{isFetchingNextPage && <Spinner size={24} />}
-						</div>
+						{hasNextPage ? (
+							<div ref={sentinel} className='flex h-10 items-center justify-center'>
+								{isFetchingNextPage && <Spinner size={24} />}
+							</div>
+						) : (
+							<div className='flex items-center gap-3 pt-4 text-xs text-muted-foreground'>
+								<span className='h-px flex-1 bg-border' />
+								<span className='flex items-center gap-1.5'>
+									<CheckCircle2 className='size-4' />
+									You're all caught up
+								</span>
+								<span className='h-px flex-1 bg-border' />
+							</div>
+						)}
 					</div>
 				)}
 			</div>

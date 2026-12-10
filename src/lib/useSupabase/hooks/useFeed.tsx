@@ -1,5 +1,7 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as React from 'react';
+import { InfiniteData, useInfiniteQuery, useIsRestoring, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { isOnline } from '../../connectivity';
 import { useSupabase } from './useSupabase';
 import { FeedCursor, FeedEvent, FeedPage, ProfileType } from '../types';
 import { getSignedUrls, SignedUrlRequest } from '../storageUrls';
@@ -45,6 +47,22 @@ async function resolveFeedImages(client: ReturnType<typeof useSupabase>['client'
 /** Paged feed of changes made by other people. Newest first. */
 export const useGetFeed = () => {
 	const { client } = useSupabase();
+	const queryClient = useQueryClient();
+	const isRestoring = useIsRestoring();
+
+	// Opening the feed starts again from the newest page. The cache kept on the device can hold every
+	// page scrolled through last time, and refetching an infinite query reloads all of its pages, one
+	// after another. Trimmed before the query below subscribes, so its refetch-on-mount loads one page.
+	// Offline nothing is refetched, so the older pages are kept to read.
+	const trimmed = React.useRef(false);
+	if (!isRestoring && !trimmed.current) {
+		trimmed.current = true;
+		if (isOnline()) {
+			queryClient.setQueryData<InfiniteData<FeedPage>>(FEED_QUERY_KEY, (data) =>
+				data && data.pages.length > 1 ? { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) } : data,
+			);
+		}
+	}
 
 	return useInfiniteQuery({
 		queryKey: FEED_QUERY_KEY,

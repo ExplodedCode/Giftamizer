@@ -39,3 +39,11 @@ export function useMediaQuery(query: string): boolean {
 export function useIsMobile(): boolean {
 	return useMediaQuery('(max-width: 899.95px)');
 }
+
+/** id of the signed-in layout's scroll box (Navigation.tsx). The page itself doesn't scroll there. */
+export const APP_SCROLL_ID = 'app-scroll';
+
+/** The signed-in layout's scroll box, or the page's scrolling element on pages without the layout. */
+export function getAppScroller(): Element | null {
+	return document.getElementById(APP_SCROLL_ID) ?? document.scrollingElement;
+}
