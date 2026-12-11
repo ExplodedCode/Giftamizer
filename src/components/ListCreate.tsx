@@ -19,6 +19,7 @@ import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { LabeledSwitch } from './ui/switch';
+import { errorMessage } from '../lib/contentFilter';
 
 export default function CreateList() {
 	const { enqueueSnackbar } = useSnackbar();
@@ -48,7 +49,7 @@ export default function CreateList() {
 				handleClose();
 			})
 			.catch((err) => {
-				enqueueSnackbar(`Unable to create list! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to create list! ${errorMessage(err)}`, { variant: 'error' });
 			});
 	};
 

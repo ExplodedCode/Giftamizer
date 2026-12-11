@@ -4,9 +4,11 @@ import { useSnackbar } from '../lib/snackbar';
 import { useDebouncedCallback } from 'use-debounce';
 
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CircleHelp, Download, Lightbulb, ListChecks, Sparkles, TriangleAlert } from 'lucide-react';
+import { CircleHelp, Download, FileText, Lightbulb, ListChecks, Mail, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 
-import { TIP_IDS, useGetDataExports, useGetProfile, useGetTour, useRequestDataExport, useSupabase, useUpdateProfile, useUpdateTour } from '../lib/useSupabase';
+import { TIP_IDS, useGetBlockedUsers, useGetDataExports, useGetProfile, useGetTour, useRequestDataExport, useSupabase, useUnblockUser, useUpdateProfile, useUpdateTour } from '../lib/useSupabase';
+import { errorMessage } from '../lib/contentFilter';
+import { CONTACT_EMAIL } from '../lib/terms';
 import AppVersion from '../components/AppVersion';
 import DataExportRow from '../components/DataExportRow';
 import EmailEditor from '../components/EmailEditor';
@@ -23,6 +25,7 @@ import { Separator } from '../components/ui/separator';
 import { Spinner } from '../components/ui/spinner';
 import { Switch } from '../components/ui/switch';
 import { Textarea } from '../components/ui/textarea';
+import { UserAvatar } from '../components/ui/avatar';
 
 export interface GroupsWithoutCoOwner {
 	id: string;
@@ -54,6 +57,47 @@ function SettingRow({ label, helper, checked, onCheckedChange }: { label: React.
 				</label>
 			</div>
 			{helper && <p className='text-xs text-muted-foreground'>{helper}</p>}
+		</div>
+	);
+}
+
+/** People you've blocked, each with Unblock. */
+function BlockedPeople() {
+	const { enqueueSnackbar } = useSnackbar();
+	const { data: blocked, isLoading } = useGetBlockedUsers();
+	const unblockUser = useUnblockUser();
+
+	const handleUnblock = (id: string, name: string) =>
+		unblockUser
+			.mutateAsync(id)
+			.then(() => enqueueSnackbar(`You unblocked ${name}.`, { variant: 'success' }))
+			.catch((err) => enqueueSnackbar(`Unable to unblock ${name}. ${errorMessage(err)}`, { variant: 'error' }));
+
+	return (
+		<div className='flex flex-col gap-3'>
+			<h2 className='text-lg font-semibold'>Blocked people</h2>
+			<p className='text-sm text-muted-foreground'>You don’t see the profiles, lists, items or activity of people you’ve blocked, and they can’t invite you to groups. They aren’t told.</p>
+
+			{isLoading ? (
+				<Spinner size={20} />
+			) : blocked && blocked.length > 0 ? (
+				<div className='flex flex-col divide-y divide-border rounded-xl border border-border'>
+					{blocked.map((b) => {
+						const name = b.profile ? `${b.profile.first_name} ${b.profile.last_name}`.trim() : 'Someone';
+						return (
+							<div key={b.blocked_id} className='flex items-center gap-3 p-3 sm:p-4'>
+								<UserAvatar src={b.profile?.image} alt={name} className='size-9 shrink-0' />
+								<p className='min-w-0 flex-1 truncate text-sm font-medium'>{name}</p>
+								<Button variant='outline' size='sm' disabled={unblockUser.isLoading} onClick={() => handleUnblock(b.blocked_id, name)}>
+									Unblock
+								</Button>
+							</div>
+						);
+					})}
+				</div>
+			) : (
+				<p className='text-sm text-muted-foreground italic'>You haven’t blocked anyone.</p>
+			)}
 		</div>
 	);
 }
@@ -210,7 +254,7 @@ export default function Account() {
 			.then(() => setSaveStatus('saved'))
 			.catch((error) => {
 				setSaveStatus('error');
-				enqueueSnackbar(`Unable to update your profile. ${error}`, {
+				enqueueSnackbar(`Unable to update your profile. ${errorMessage(error)}`, {
 					variant: 'error',
 				});
 			})
@@ -462,6 +506,52 @@ export default function Account() {
 						/>
 					</div>
 				</div>
+
+				<Separator />
+
+				<div className='flex flex-col gap-3'>
+					<h2 className='text-lg font-semibold'>Safety &amp; contact</h2>
+
+					<div className='flex flex-col divide-y divide-border rounded-xl border border-border'>
+						<HelpRow
+							icon={<ShieldCheck />}
+							title='Report something'
+							description='Use the ⋮ menu next to any person, item, list or group to report it or block someone. We review reports within 24 hours.'
+							action={null}
+						/>
+
+						<HelpRow
+							icon={<Mail />}
+							title='Email us'
+							description={`Report a concern or ask us anything at ${CONTACT_EMAIL}.`}
+							action={
+								<Button variant='outline' size='sm' asChild>
+									<a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Giftamizer')}`}>Email</a>
+								</Button>
+							}
+						/>
+
+						<HelpRow
+							icon={<FileText />}
+							title='Terms & privacy'
+							description='Read our Terms & Conditions, including the rules for what you share, and our Privacy Policy.'
+							action={
+								<div className='flex gap-2'>
+									<Button variant='outline' size='sm' asChild>
+										<Link to='/terms'>Terms</Link>
+									</Button>
+									<Button variant='outline' size='sm' asChild>
+										<Link to='/policy'>Privacy</Link>
+									</Button>
+								</div>
+							}
+						/>
+					</div>
+				</div>
+
+				<Separator />
+
+				<BlockedPeople />
 
 				<Separator />
 

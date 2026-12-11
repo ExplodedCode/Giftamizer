@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Baby, ChevronLeft, ChevronRight, ClipboardList, EllipsisVertical, ExternalLink, Gift, Heart, Images, X } from 'lucide-react';
 
 import ItemCardMenu from './ItemCardMenu';
+import SafetyMenu from './SafetyMenu';
 import { NO_DRAG_ATTR } from './SortableList';
 import ItemStatus from './ItemStatus';
 import ItemUpdate from '../components/ItemUpdate';
@@ -30,8 +31,12 @@ export type ItemCardProps = {
 	showStatus?: boolean;
 	/** Inert copy of the card that follows the pointer while it's being dragged. */
 	overlay?: boolean;
+	/** Someone else's item: the group it's seen in, for reports. */
+	groupId?: string;
+	/** Someone else's item: who owns it, when the item doesn't carry its owner's profile (a member's page). */
+	ownerPersonName?: string;
 };
-export default function ItemCard({ index, item, editable, showStatus, overlay }: ItemCardProps) {
+export default function ItemCard({ index, item, editable, showStatus, overlay, groupId, ownerPersonName }: ItemCardProps) {
 	const { data: profile } = useGetProfile();
 
 	const navigate = useNavigate();
@@ -58,6 +63,10 @@ export default function ItemCard({ index, item, editable, showStatus, overlay }:
 	const ownerProfile = 'profile' in item ? item.profile : undefined;
 	const ownerName = ownerList?.child_list ? ownerList.name : ownerProfile ? `${ownerProfile.first_name} ${ownerProfile.last_name}` : undefined;
 	const ownerImage = (ownerList?.child_list ? ownerList.image : ownerProfile?.image) ?? '/defaultAvatar.png';
+
+	// Report / Block for someone else's item (SafetyMenu hides itself for your own).
+	const showSafety = !editable && !overlay;
+	const ownerPerson = ownerProfile ? `${ownerProfile.first_name} ${ownerProfile.last_name}`.trim() : ownerPersonName;
 
 	const showClaim = showStatus ?? (!editable || !!item.shopping_item);
 	const showChips = !!profile?.enable_lists && (item.lists?.length ?? 0) > 0;
@@ -203,6 +212,15 @@ export default function ItemCard({ index, item, editable, showStatus, overlay }:
 							) : (
 								<ItemCardMenu item={item} onEdit={handleEdit} />
 							)}
+						</div>
+					)}
+
+					{showSafety && (
+						<div className='relative z-10 shrink-0 self-start'>
+							<SafetyMenu
+								reports={[{ type: 'item', id: item.id, userId: item.user_id, groupId, name: item.name, label: 'Report item' }]}
+								person={{ id: item.user_id, name: ownerPerson || 'this person' }}
+							/>
 						</div>
 					)}
 				</div>

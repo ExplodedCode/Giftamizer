@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { canUseApple, signInWithApple, signInWithGoogle, useSupabase, validateEmail } from '../lib/useSupabase';
 import { useSnackbar } from '../lib/snackbar';
 import { safeRedirect } from '../lib/utils';
+import { CURRENT_TERMS_VERSION } from '../lib/terms';
 import { canUseGoogle } from '../lib/platform';
 
 import { Lock } from 'lucide-react';
@@ -13,6 +14,7 @@ import { AppleIcon, GoogleIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
 import { FormField } from '../components/ui/form-field';
 import { Input } from '../components/ui/input';
+import { LabeledCheckbox } from '../components/ui/checkbox';
 import { Stepper } from '../components/ui/stepper';
 
 var randomImage = Math.floor(Math.random() * 10) + 1;
@@ -35,6 +37,7 @@ export default function SignUp() {
 	const [lastName, setLastName] = React.useState('');
 	const [email, setEmail] = React.useState('');
 	const [password, setPassword] = React.useState('');
+	const [agreed, setAgreed] = React.useState(false);
 
 	const handleSubmit = async () => {
 		const { error, data } = await client.auth.signUp({
@@ -45,6 +48,8 @@ export default function SignUp() {
 					email: email.trim(),
 					first_name: firstName.trim(),
 					last_name: lastName.trim(),
+					// copied to profiles by handle_new_user, so the TermsGate doesn't ask again
+					terms_version: CURRENT_TERMS_VERSION,
 				},
 			},
 		});
@@ -55,7 +60,8 @@ export default function SignUp() {
 
 		if (error) {
 			console.error(error);
-			enqueueSnackbar(error.message, {
+			// the word filter on profiles surfaces from GoTrue as a generic database error
+			enqueueSnackbar(error.message.includes('Database error saving new user') ? 'Unable to create your account. If your name includes language that isn’t allowed in Giftamizer, please change it and try again.' : error.message, {
 				variant: 'error',
 			});
 		}
@@ -70,13 +76,13 @@ export default function SignUp() {
 				setCanProceed(firstName.trim().length > 0 && lastName.trim().length > 0);
 				break;
 			case 2:
-				setCanProceed(true);
+				setCanProceed(agreed);
 				break;
 			default:
 				setCanProceed(false);
 				break;
 		}
-	}, [activeStep, firstName, lastName, email, password]);
+	}, [activeStep, firstName, lastName, email, password, agreed]);
 
 	const enterAdvances = (e: React.KeyboardEvent) => {
 		if (e.key === 'Enter' && buttonRef.current) buttonRef.current.click();
@@ -152,6 +158,19 @@ export default function SignUp() {
 							<FormField label='Last Name'>
 								<Input value={lastName} disabled />
 							</FormField>
+							<LabeledCheckbox
+								checked={agreed}
+								onCheckedChange={(checked) => setAgreed(checked === true)}
+								label={
+									<>
+										I agree to the{' '}
+										<Link to='/terms' className='text-primary underline-offset-4 hover:underline'>
+											Terms &amp; Conditions
+										</Link>
+										, including no objectionable or abusive content
+									</>
+								}
+							/>
 						</>
 					)}
 

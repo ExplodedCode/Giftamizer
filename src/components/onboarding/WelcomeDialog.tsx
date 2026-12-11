@@ -19,6 +19,8 @@ import { Switch } from '../ui/switch';
 
 import { Confetti } from './Confetti';
 import { FEATURE_COPY } from './copy';
+import { CURRENT_TERMS_VERSION } from '../../lib/terms';
+import { errorMessage } from '../../lib/contentFilter';
 
 const STEPS = ['welcome', 'profile', 'sharing', 'tidy', 'done'] as const;
 const LAST_STEP = STEPS.length - 1;
@@ -54,7 +56,8 @@ export default function WelcomeDialog() {
 	const updateAvatar = useUpdateAvatar();
 
 	// Not over Settings: its form reads the profile once, and would later save stale switches back.
-	const eligible = !!tour && !!profile && !tour.welcome && !location.pathname.startsWith('/account');
+	// waits for the TermsGate, so the two dialogs never stack
+	const eligible = !!tour && !!profile && (profile.terms_version ?? 0) >= CURRENT_TERMS_VERSION && !tour.welcome && !location.pathname.startsWith('/account');
 
 	const [open, setOpen] = React.useState(false);
 	// Set when the user closes it. `tour.welcome` is saved in the background, and until that lands the
@@ -128,7 +131,7 @@ export default function WelcomeDialog() {
 	const handleSkip = () => {
 		ReactGA.event({ category: 'onboarding', action: 'Welcome Skipped', label: STEPS[step] });
 		updateTour.mutateAsync({ welcome: true, ...(checklist.allDone && !checklist.isLoading ? { checklist_hidden: true } : {}) }).catch((err) => {
-			enqueueSnackbar(`Unable to save. ${err.message}`, { variant: 'error' });
+			enqueueSnackbar(`Unable to save. ${errorMessage(err)}`, { variant: 'error' });
 		});
 		close();
 	};
@@ -149,7 +152,7 @@ export default function WelcomeDialog() {
 			ReactGA.event({ category: 'onboarding', action: 'Welcome Completed' });
 			goTo(LAST_STEP);
 		} catch (err: any) {
-			enqueueSnackbar(`Unable to save your settings. ${err?.message ?? err}`, { variant: 'error' });
+			enqueueSnackbar(`Unable to save your settings. ${errorMessage(err)}`, { variant: 'error' });
 		} finally {
 			setSaving(false);
 		}

@@ -24,6 +24,7 @@ import { Input } from './ui/input';
 import { LinearProgress } from './ui/spinner';
 import { SimpleTooltip } from './ui/tooltip';
 import { StorageImage } from './ui/storage-image';
+import { errorMessage } from '../lib/contentFilter';
 
 interface ItemCreateProps {
 	/** Lists preselected when the dialog opens: the current list, or every list shared with a group. */
@@ -78,7 +79,7 @@ export default function ItemCreate({ defaultLists, shoppingItem }: ItemCreatePro
 				handleClose();
 			})
 			.catch((err) => {
-				enqueueSnackbar(`Unable to create item! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to create item! ${errorMessage(err)}`, { variant: 'error' });
 			});
 	};
 

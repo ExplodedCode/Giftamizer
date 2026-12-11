@@ -61,6 +61,9 @@ export type ProfileType = {
 	feed_seen_at?: string;
 	/** Opt-in: a notification when something new shows up in their feed (only for categories they show). */
 	feed_notify?: boolean;
+	/** Version of the Terms the user last agreed to (see lib/terms.ts). 0/missing = never. */
+	terms_version?: number;
+	terms_accepted_at?: string | null;
 };
 
 export interface UserRole {

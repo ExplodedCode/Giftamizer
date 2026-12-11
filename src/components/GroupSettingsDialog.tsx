@@ -11,6 +11,7 @@ import {
 	useInviteToGroup,
 	useGetProfile,
 	useLeaveGroup,
+	useBlockedUserIds,
 } from '../lib/useSupabase';
 import { GroupType, Member, Profile, SecretSanta, SecretSantaStatus } from '../lib/useSupabase/types';
 import { describeUnsentInviteEmails } from '../lib/useSupabase/inviteEmails';
@@ -19,6 +20,7 @@ import { TransitionGroup } from 'react-transition-group';
 import { Baby, LogOut, Mail, Save, Send, Settings, Share2, Trash2 } from 'lucide-react';
 
 import UserSearch from './UserSearch';
+import SafetyMenu, { SafetyMenuReport } from './SafetyMenu';
 import ImageCropper from './ImageCropper';
 
 import { useMediaQuery } from '../lib/utils';
@@ -34,14 +36,25 @@ import { SimpleTooltip } from './ui/tooltip';
 import { UserAvatar } from './ui/avatar';
 import { Share } from '@capacitor/share';
 import { isNative, shareOrigin } from '../lib/platform';
+import { errorMessage } from '../lib/contentFilter';
 
 interface RenderItemOptionsProps {
 	member: Member;
 	handleMemberEdit: (member: Member) => void;
 	owner: boolean;
+	groupId: string;
+	blockedIds: Set<string>;
 }
 
-function renderItem({ member, handleMemberEdit, owner }: RenderItemOptionsProps) {
+function renderItem({ member, handleMemberEdit, owner, groupId, blockedIds }: RenderItemOptionsProps) {
+	// child lists are listed as `${user_id}_${list_id}`, with the managing parent's name in profile.email
+	const [personId, listId] = member.user_id.split('_');
+	const name = `${member.profile.first_name} ${member.profile.last_name}`.trim();
+	const blocked = !member.external && blockedIds.has(personId);
+	const reports: SafetyMenuReport[] = member.child_list
+		? [{ type: 'list', id: listId, userId: personId, groupId, name, label: 'Report list' }]
+		: [{ type: 'user', id: personId, userId: personId, groupId, name, label: `Report ${member.profile.first_name || 'user'}` }];
+
 	return (
 		<div className='flex items-center gap-3 py-2'>
 			{!member.external ? (
@@ -57,6 +70,7 @@ function renderItem({ member, handleMemberEdit, owner }: RenderItemOptionsProps)
 				<p className='truncate text-sm font-medium'>
 					{member.external ? member.profile.email : `${member.profile.first_name} ${member.profile.last_name}`}
 					{member.invite && <span className='ml-1 text-muted-foreground'>— Pending</span>}
+					{blocked && <span className='ml-1 text-destructive'>— Blocked</span>}
 				</p>
 				{!member.external && member.profile.email && <p className='truncate text-sm text-muted-foreground'>{member.profile.email}</p>}
 			</div>
@@ -94,6 +108,12 @@ function renderItem({ member, handleMemberEdit, owner }: RenderItemOptionsProps)
 					</Select>
 				)}
 			</div>
+
+			{!member.external && (
+				<div className='-mr-2 shrink-0'>
+					<SafetyMenu reports={reports} person={{ id: personId, name: (member.child_list ? member.profile.email : name) || 'this person' }} />
+				</div>
+			)}
 		</div>
 	);
 }
@@ -108,6 +128,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 	const { enqueueSnackbar } = useSnackbar();
 
 	const { group: groupID } = useParams();
+	const blockedIds = useBlockedUserIds();
 
 	const { data: profile } = useGetProfile();
 
@@ -162,7 +183,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 			})
 			.catch((err) => {
 				console.log(err);
-				enqueueSnackbar(`Unable to update group! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to update group! ${errorMessage(err)}`, { variant: 'error' });
 			});
 	};
 
@@ -257,7 +278,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 				navigate('#'); // close dialog
 			})
 			.catch((err) => {
-				enqueueSnackbar(`Unable to update group! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to update group! ${errorMessage(err)}`, { variant: 'error' });
 			});
 	};
 
@@ -275,7 +296,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 				navigate('#secret-santa');
 			})
 			.catch((err) => {
-				enqueueSnackbar(`Unable to update group! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to update group! ${errorMessage(err)}`, { variant: 'error' });
 			});
 	};
 
@@ -418,7 +439,7 @@ export default function GroupSettingsDialog({ group, owner }: GroupSettingsDialo
 										{members
 											?.filter((m) => !m.deleted)
 											.map((member) => (
-												<Collapse key={member.user_id}>{renderItem({ member: member, handleMemberEdit, owner })}</Collapse>
+												<Collapse key={member.user_id}>{renderItem({ member: member, handleMemberEdit, owner, groupId: group.id, blockedIds })}</Collapse>
 											))}
 									</TransitionGroup>
 								</div>

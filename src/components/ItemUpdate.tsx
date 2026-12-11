@@ -21,6 +21,7 @@ import { Input } from './ui/input';
 import { LinearProgress } from './ui/spinner';
 import { SimpleTooltip } from './ui/tooltip';
 import { StorageImage } from './ui/storage-image';
+import { errorMessage } from '../lib/contentFilter';
 
 type ItemUpdateProps = {
 	item: ItemType | MemberItemType;
@@ -69,7 +70,7 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 					onClose();
 				})
 				.catch((err) => {
-					enqueueSnackbar(`Unable to update item! ${err.message}`, { variant: 'error' });
+					enqueueSnackbar(`Unable to update item! ${errorMessage(err)}`, { variant: 'error' });
 				});
 		}
 	};
