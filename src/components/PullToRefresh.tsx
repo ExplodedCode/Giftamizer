@@ -6,6 +6,7 @@ import { buzz } from '../lib/haptics';
 import { isOnline } from '../lib/connectivity';
 import { isNative } from '../lib/platform';
 import { useSnackbar } from '../lib/snackbar';
+import { getAppScroller } from '../lib/utils';
 import { clearSignedUrlCache } from '../lib/useSupabase/storageUrls';
 
 const TRIGGER_DISTANCE = 70; // px the indicator must be pulled before letting go refreshes
@@ -58,7 +59,7 @@ export default function PullToRefresh() {
 	React.useEffect(() => {
 		if (!isNative) return;
 
-		const atTop = () => (document.scrollingElement?.scrollTop ?? window.scrollY) <= 0;
+		const atTop = () => (getAppScroller()?.scrollTop ?? window.scrollY) <= 0;
 
 		const onStart = (event: TouchEvent) => {
 			start.current = null;

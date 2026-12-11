@@ -59,6 +59,8 @@ export type ProfileType = {
 	feed_hidden?: string[];
 	/** When the user last opened the Feed - drives the unread badge. */
 	feed_seen_at?: string;
+	/** Opt-in: a notification when something new shows up in their feed (only for categories they show). */
+	feed_notify?: boolean;
 };
 
 export interface UserRole {
@@ -284,6 +286,10 @@ export interface NotificationType {
 	icon?: string;
 	action?: string;
 	created_at?: Date;
+	/** Storage reference for a picture (feed notifications: the item, person or group). Signed into `imageUrl`. */
+	image?: { bucket: string; path: string } | null;
+	/** Signed URL for `image`, filled in after loading. */
+	imageUrl?: string;
 }
 
 /**
@@ -312,9 +318,10 @@ export interface TourSteps {
 	tip_claim?: boolean;
 	tip_lists?: boolean;
 	tip_item_order?: boolean;
+	tip_feed_notify?: boolean;
 }
 
-export type TipId = 'tip_item_link' | 'tip_claim' | 'tip_lists' | 'tip_item_order';
+export type TipId = 'tip_item_link' | 'tip_claim' | 'tip_lists' | 'tip_item_order' | 'tip_feed_notify';
 
 //#region Feed
 

@@ -19,7 +19,7 @@ import { GiftIcon } from './SvgIcons';
 import { useGetGroups } from '../lib/useSupabase/hooks/useGroup';
 import { useGetSupportConfigured } from '../lib/useSupabase/hooks/useSupport';
 
-import { cn, useMediaQuery } from '../lib/utils';
+import { APP_SCROLL_ID, cn, useMediaQuery } from '../lib/utils';
 import { ThemePicker } from './theme/ThemePicker';
 import { Collapse } from './ui/collapse';
 import { Chip } from './ui/chip';
@@ -484,9 +484,19 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			</aside>
 
 			{/* -------------------------------- Main -------------------------------- */}
-			<main className={cn('pt-[calc(3.5rem+var(--sat))] pb-[calc(5rem+var(--sab))] transition-[padding] duration-200 ease-in-out md:pb-8', drawerOpen ? MAIN_OPEN : MAIN_CLOSED)}><OfflineBanner />
+			{/* The content scrolls in its own box between the app bar and the mobile bottom nav,
+			    so the scrollbar never runs up beside the app bar. Sticky headers stick to its top. */}
+			<main
+				className={cn(
+					'fixed inset-x-0 top-[calc(3.5rem+var(--sat))] bottom-[calc(4rem+var(--sab))] flex flex-col transition-[padding] duration-200 ease-in-out md:bottom-0',
+					drawerOpen ? MAIN_OPEN : MAIN_CLOSED,
+				)}
+			>
+				<OfflineBanner />
 				<PullToRefresh />
-				{children}
+				<div id={APP_SCROLL_ID} className='min-h-0 flex-1 overflow-y-auto overscroll-none pb-4 md:pb-8'>
+					{children}
+				</div>
 			</main>
 
 			{/* ---------------------------- Mobile nav drawer ---------------------------- */}

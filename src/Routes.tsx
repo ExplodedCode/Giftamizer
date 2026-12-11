@@ -5,7 +5,7 @@ import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'rea
 import ReactGA from 'react-ga4';
 
 import { useSnackbar } from './lib/snackbar';
-import { safeRedirect } from './lib/utils';
+import { APP_SCROLL_ID, safeRedirect } from './lib/utils';
 import { useGetProfile, useGetSystem, useRealtime, useSupabase } from './lib/useSupabase';
 
 import { Backdrop } from './components/ui/spinner';
@@ -54,6 +54,7 @@ export default function AppRoutes() {
 	// and query-string changes intentionally keep the current scroll position.
 	React.useEffect(() => {
 		window.scrollTo(0, 0);
+		document.getElementById(APP_SCROLL_ID)?.scrollTo(0, 0);
 	}, [location.pathname]);
 
 	React.useEffect(() => {

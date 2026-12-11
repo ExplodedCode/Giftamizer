@@ -1,14 +1,15 @@
 import * as React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import moment from 'moment';
-import { Gift, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Gift, RefreshCw } from 'lucide-react';
 
-import { useGetFeed, useGetGroups, useGetProfile, useMarkFeedSeen } from '../lib/useSupabase';
+import { useGetFeed, useGetGroups, useGetProfile, useMarkFeedSeen, useUpdateFeedNotify, useUpdateTour } from '../lib/useSupabase';
 import { FeedEvent, SecretSantaStatus } from '../lib/useSupabase/types';
-import { cn } from '../lib/utils';
+import { APP_SCROLL_ID, cn } from '../lib/utils';
 
 import FeedEventRow from '../components/FeedEventRow';
 import FeedFilter from '../components/FeedFilter';
+import { Tip } from '../components/onboarding/Tip';
 import { PageHeader } from '../components/ui/page-header';
 import { Skeleton } from '../components/ui/skeleton';
 import { Spinner } from '../components/ui/spinner';
@@ -81,6 +82,35 @@ function UpcomingSecretSanta({ hidden }: { hidden: boolean }) {
 	);
 }
 
+/**
+ * One-time tip offering feed notifications (opt-in). Only while they're off; turning them on
+ * here or in the filter menu also dismisses it for good.
+ */
+function NotifyTip() {
+	const { data: profile } = useGetProfile();
+	const updateNotify = useUpdateFeedNotify();
+	const updateTour = useUpdateTour();
+
+	if (profile?.feed_notify) return null;
+
+	return (
+		<Tip id='tip_feed_notify' title='Want to know when something’s new?' className='mb-4'>
+			<p>Get a notification when people in your groups add or change things. It only covers the kinds of updates you show here, and you can turn it off in the feed settings in the top right corner.</p>
+			<div>
+				<Button
+					size='sm'
+					onClick={() => {
+						updateNotify.mutate(true);
+						updateTour.mutate({ tip_feed_notify: true });
+					}}
+				>
+					Turn on notifications
+				</Button>
+			</div>
+		</Tip>
+	);
+}
+
 // The route stays registered, but when the user has turned the Feed off in
 // Settings it just bounces to Items - before any feed data is fetched.
 export default function Feed() {
@@ -123,7 +153,9 @@ function FeedPage() {
 			(entries) => {
 				if (entries[0]?.isIntersecting && !isFetchingNextPage) fetchNextPage();
 			},
-			{ rootMargin: '400px' },
+			// The page scrolls inside the layout's scroll box, not the window. Measuring against
+			// the window would ignore the 400px head start, since the box clips the sentinel.
+			{ root: document.getElementById(APP_SCROLL_ID), rootMargin: '400px' },
 		);
 		observer.observe(el);
 		return () => observer.disconnect();
@@ -162,6 +194,7 @@ function FeedPage() {
 
 			<div className='mx-auto max-w-2xl px-4 pt-4 pb-12'>
 				<UpcomingSecretSanta hidden={hiddenCategories.includes('secret_santa')} />
+				<NotifyTip />
 
 				{feed.isLoading ? (
 					<FeedSkeleton />
@@ -177,16 +210,16 @@ function FeedPage() {
 					<div className='mt-24 text-center'>
 						<p className='mb-1 text-xl font-medium'>Nothing new from your groups yet</p>
 						<p className='text-muted-foreground'>
-							{hiddenCategories.length > 0
-								? 'Some kinds of updates are hidden - use the filter to change that.'
-								: "When people in your groups add or change items, you'll see it here."}
+							{hiddenCategories.length > 0 ? 'Some kinds of updates are hidden - use the filter to change that.' : "When people in your groups add or change items, you'll see it here."}
 						</p>
 					</div>
 				) : (
 					<div className='flex flex-col gap-4'>
 						{days.map((day) => (
 							<section key={day.label}>
-								<h2 className='sticky top-12 z-[5] -mx-4 bg-background/95 px-4 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase backdrop-blur-sm'>{day.label}</h2>
+								<h2 className='sticky top-12 z-[5] -mx-4 bg-background/95 px-4 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase backdrop-blur-sm'>
+									{day.label}
+								</h2>
 								<div className='mt-1 flex flex-col gap-2'>
 									{day.events.map((event) => (
 										<FeedEventRow key={event.id} event={event} isNew={seenAt !== undefined && moment(event.created_at).isAfter(seenAt)} />
@@ -195,9 +228,20 @@ function FeedPage() {
 							</section>
 						))}
 
-						<div ref={sentinel} className='flex h-10 items-center justify-center'>
-							{isFetchingNextPage && <Spinner size={24} />}
-						</div>
+						{hasNextPage ? (
+							<div ref={sentinel} className='flex h-10 items-center justify-center'>
+								{isFetchingNextPage && <Spinner size={24} />}
+							</div>
+						) : (
+							<div className='flex items-center gap-3 pt-4 text-xs text-muted-foreground'>
+								<span className='h-px flex-1 bg-border' />
+								<span className='flex items-center gap-1.5'>
+									<CheckCircle2 className='size-4' />
+									You're all caught up
+								</span>
+								<span className='h-px flex-1 bg-border' />
+							</div>
+						)}
 					</div>
 				)}
 			</div>
