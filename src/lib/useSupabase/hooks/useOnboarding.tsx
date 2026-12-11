@@ -8,7 +8,7 @@ import { useGetLists } from './useLists';
 import { useGetTour } from './useTour';
 import { TipId } from '../types';
 
-export const TIP_IDS: TipId[] = ['tip_item_link', 'tip_claim', 'tip_lists', 'tip_item_order'];
+export const TIP_IDS: TipId[] = ['tip_item_link', 'tip_claim', 'tip_lists', 'tip_item_order', 'tip_feed_notify'];
 
 const ONBOARDING_COUNTS_QUERY_KEY = 'onboarding-counts';
 

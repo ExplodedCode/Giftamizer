@@ -157,6 +157,7 @@ export default function NativeBridge({ onLongResume }: { onLongResume: () => voi
 					const action = String((notification.data as { action?: string } | undefined)?.action ?? '');
 					if (action.startsWith('openGroup_')) latest.current.navigate('/groups/' + action.split('_')[1]);
 					else if (action === 'openDataExport') latest.current.navigate('/account#privacy');
+					else if (action === 'openFeed') latest.current.navigate('/feed');
 				}),
 			];
 

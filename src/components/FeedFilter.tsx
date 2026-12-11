@@ -1,12 +1,13 @@
 import * as React from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { Bell, SlidersHorizontal } from 'lucide-react';
 
-import { useGetProfile, useUpdateFeedHidden } from '../lib/useSupabase';
+import { useGetProfile, useUpdateFeedHidden, useUpdateFeedNotify, useUpdateTour } from '../lib/useSupabase';
 import { FEED_CATEGORIES } from '../lib/useSupabase/types';
 import { cn, useIsMobile } from '../lib/utils';
 
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { Separator } from './ui/separator';
 import { Switch } from './ui/switch';
 
 // forwardRef + prop spread: Radix triggers (asChild) attach their ref and handlers to this element
@@ -14,7 +15,7 @@ const FilterTrigger = React.forwardRef<HTMLButtonElement, React.ComponentProps<'
 	<button
 		ref={ref}
 		type='button'
-		aria-label='Choose what shows in your feed'
+		aria-label='Feed settings'
 		{...props}
 		className='relative flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
 	>
@@ -25,12 +26,15 @@ const FilterTrigger = React.forwardRef<HTMLButtonElement, React.ComponentProps<'
 FilterTrigger.displayName = 'FilterTrigger';
 
 /**
- * Per-user feed categories. A switch is ON when the category is shown;
- * hidden categories are stored in profiles.feed_hidden.
+ * Feed notifications (opt-in, profiles.feed_notify) and the per-user feed categories. A category
+ * switch is ON when the category is shown; hidden categories are stored in profiles.feed_hidden.
+ * Notifications only ever cover the categories that are shown.
  */
 function FeedFilterBody() {
 	const { data: profile } = useGetProfile();
 	const updateHidden = useUpdateFeedHidden();
+	const updateNotify = useUpdateFeedNotify();
+	const updateTour = useUpdateTour();
 	const hidden = profile?.feed_hidden ?? [];
 
 	const setShown = (key: string, shown: boolean) => {
@@ -39,6 +43,30 @@ function FeedFilterBody() {
 
 	return (
 		<div className='flex flex-col gap-3'>
+			<div className='flex items-start justify-between gap-4'>
+				<label htmlFor='feed-notify' className='min-w-0 cursor-pointer select-none'>
+					<span className='flex items-center gap-1.5 text-sm font-medium'>
+						<Bell className='size-4 text-muted-foreground' />
+						Notify me
+					</span>
+					{/* sent a few minutes after the last change, so a burst becomes one notification (Giftamizer-Supabase 0027) */}
+					<span className='block text-xs text-muted-foreground'>Get a notification a few minutes after something new shows up below</span>
+				</label>
+				<Switch
+					id='feed-notify'
+					className='mt-0.5'
+					checked={profile?.feed_notify === true}
+					onCheckedChange={(checked) => {
+						updateNotify.mutate(checked === true);
+						// the Feed page's one-time tip offers this same switch: it has done its job
+						if (checked === true) updateTour.mutate({ tip_feed_notify: true });
+					}}
+				/>
+			</div>
+
+			<Separator />
+
+			<p className='text-sm font-semibold'>Show in my feed</p>
 			{FEED_CATEGORIES.map((category) => {
 				const id = `feed-category-${category.key}`;
 				return (
@@ -69,8 +97,8 @@ export default function FeedFilter() {
 				{/* bottom sheet on phones */}
 				<DialogContent size='sm' className='max-md:top-auto max-md:bottom-0 max-md:max-w-none max-md:translate-y-0 max-md:rounded-b-none'>
 					<DialogHeader>
-						<DialogTitle>Feed filters</DialogTitle>
-						<DialogDescription>Choose what shows up in your feed.</DialogDescription>
+						<DialogTitle>Feed settings</DialogTitle>
+						<DialogDescription>Choose what shows up in your feed, and whether to be notified.</DialogDescription>
 					</DialogHeader>
 					<FeedFilterBody />
 				</DialogContent>
@@ -84,7 +112,6 @@ export default function FeedFilter() {
 				<FilterTrigger active={active} />
 			</PopoverTrigger>
 			<PopoverContent align='end' className='w-80'>
-				<p className='mb-3 text-sm font-semibold'>Show in my feed</p>
 				<FeedFilterBody />
 			</PopoverContent>
 		</Popover>

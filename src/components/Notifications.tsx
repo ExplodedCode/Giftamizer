@@ -4,6 +4,8 @@ import moment from 'moment';
 
 import { useGetGroups, useRealtime, useSupabase } from '../lib/useSupabase';
 import { NotificationType } from '../lib/useSupabase/types';
+import { getSignedUrls } from '../lib/useSupabase/storageUrls';
+import { cn } from '../lib/utils';
 
 import { TransitionGroup } from 'react-transition-group';
 import { NavigateFunction, useNavigate } from 'react-router-dom';
@@ -45,20 +47,34 @@ function renderItem({ notification, invitesDialogRef, dismissNotification, handl
 						navigate('/account#privacy');
 					}
 
+					// "New in your feed" (send_feed_notifications job, opt-in)
+					if (notification.action === 'openFeed') {
+						navigate('/feed');
+					}
+
 					dismissNotification(notification.id);
 					handleClose();
 				}}
 			>
-				<span className='mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-5'>
-					{(() => {
-						switch (notification.icon) {
-							default:
-								return <NotificationIcon icon={notification.icon} />;
-							case 'gift':
-								return <GiftIcon />;
-						}
-					})()}
-				</span>
+				{notification.imageUrl ? (
+					// item photos are shown as a rounded square, like in the Feed; people and groups as a circle
+					<img
+						src={notification.imageUrl}
+						alt=''
+						className={cn('mt-0.5 size-9 shrink-0 bg-muted object-cover', notification.image?.bucket === 'items' ? 'rounded-lg' : 'rounded-full')}
+					/>
+				) : (
+					<span className='mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-5'>
+						{(() => {
+							switch (notification.icon) {
+								default:
+									return <NotificationIcon icon={notification.icon} />;
+								case 'gift':
+									return <GiftIcon />;
+							}
+						})()}
+					</span>
+				)}
 				<span className='flex min-w-0 flex-col pr-8'>
 					<span className='text-sm font-medium'>
 						{notification.title}
@@ -100,7 +116,14 @@ export default function Notifications() {
 
 		if (error) console.log(error);
 
-		setNotifications(data! as NotificationType[]);
+		// Pictures are storage references (buckets are private): sign them, one request per bucket.
+		const rows = (data ?? []) as NotificationType[];
+		const byBucket = new Map<string, string[]>();
+		rows.forEach((n) => n.image && byBucket.set(n.image.bucket, [...(byBucket.get(n.image.bucket) ?? []), n.image.path]));
+		const signed = await Promise.all([...byBucket].map(async ([bucket, paths]) => [bucket, await getSignedUrls(client, bucket, paths)] as const));
+		const urls = new Map(signed);
+
+		setNotifications(rows.map((n) => (n.image ? { ...n, imageUrl: urls.get(n.image.bucket)?.[n.image.path] } : n)));
 	}, [client, user]);
 
 	React.useEffect(() => {
@@ -129,7 +152,8 @@ export default function Notifications() {
 
 			enqueueSnackbar(payload.new.title, {
 				variant: 'default',
-				persist: true,
+				// feed updates can come often, and the Feed has its own unread badge: let them fade
+				persist: payload.new.action !== 'openFeed',
 				action: action,
 			});
 		}
@@ -151,16 +175,28 @@ export default function Notifications() {
 		setOpen(false);
 	};
 
+	// Removed from the list right away: realtime doesn't deliver DELETE events on a filtered
+	// subscription like the one above, so waiting for one left deleted rows showing until a reload.
+	// A failed delete reloads the list, so nothing looks gone that isn't.
 	const dismissAllNotifications = async () => {
-		const { error } = await client.from('notifications').delete().eq('user_id', user.id);
-		if (error) console.log(error);
-
+		setNotifications([]);
 		handleClose();
+
+		const { error } = await client.from('notifications').delete().eq('user_id', user.id);
+		if (error) {
+			console.log(error);
+			getNotifications();
+		}
 	};
 
 	const dismissNotification = async (id: string) => {
-		const { error } = await client.from('notifications').delete().eq('id', id);
-		if (error) console.log(error);
+		setNotifications((current) => current?.filter((n) => n.id !== id));
+
+		const { error } = await client.from('notifications').delete().eq('id', id).eq('user_id', user.id);
+		if (error) {
+			console.log(error);
+			getNotifications();
+		}
 	};
 
 	const inviteCount = groups?.filter((g) => g.my_membership[0].invite)?.length || 0;

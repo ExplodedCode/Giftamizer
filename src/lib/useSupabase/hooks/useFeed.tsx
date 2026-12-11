@@ -133,6 +133,37 @@ export const useMarkFeedSeen = () => {
 	);
 };
 
+/**
+ * Turns feed notifications on or off (profiles.feed_notify). Optimistic, so the switch moves at once.
+ * The backend's send_feed_notifications job (Giftamizer-Supabase 0027) sends them, only for the
+ * categories the person shows in their feed, 2-3 minutes after the last change on purpose (a new
+ * item is put on its lists just after it's saved, and a burst becomes one notification; the
+ * migration's header has the full reasoning).
+ */
+export const useUpdateFeedNotify = () => {
+	const queryClient = useQueryClient();
+	const { client, user } = useSupabase();
+
+	return useMutation(
+		async (notify: boolean): Promise<boolean> => {
+			const { error } = await client.from('profiles').update({ feed_notify: notify }).eq('user_id', user.id);
+			if (error) throw error;
+			return notify;
+		},
+		{
+			onMutate: async (notify) => {
+				await queryClient.cancelQueries(PROFILE_QUERY_KEY);
+				const previous = queryClient.getQueryData<ProfileType>(PROFILE_QUERY_KEY);
+				queryClient.setQueryData<ProfileType | undefined>(PROFILE_QUERY_KEY, (profile) => (profile ? { ...profile, feed_notify: notify } : profile));
+				return { previous };
+			},
+			onError: (_error, _notify, context) => {
+				if (context?.previous) queryClient.setQueryData(PROFILE_QUERY_KEY, context.previous);
+			},
+		},
+	);
+};
+
 /** Saves the list of hidden feed categories. Optimistic, so rapid toggles compose. */
 export const useUpdateFeedHidden = () => {
 	const queryClient = useQueryClient();
