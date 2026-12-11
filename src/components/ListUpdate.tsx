@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
+import { errorMessage } from '../lib/contentFilter';
 
 type ListUpdateProps = {
 	list: ListType | null;
@@ -45,7 +46,7 @@ export default function ListUpdate({ list, onClose }: ListUpdateProps) {
 					onClose();
 				})
 				.catch((err) => {
-					enqueueSnackbar(`Unable to update list! ${err.message}`, { variant: 'error' });
+					enqueueSnackbar(`Unable to update list! ${errorMessage(err)}`, { variant: 'error' });
 				});
 		}
 	};

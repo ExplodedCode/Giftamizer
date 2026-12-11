@@ -16,6 +16,7 @@ import { Chip } from './ui/chip';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Spinner } from './ui/spinner';
 import { UserAvatar } from './ui/avatar';
+import { errorMessage } from '../lib/contentFilter';
 
 interface SecretSantaProps {
 	group: GroupType;
@@ -51,7 +52,7 @@ export default function SecretSanta({ group, members }: SecretSantaProps) {
 				setLoading(false);
 			})
 			.catch((err) => {
-				enqueueSnackbar(`Unable to update group! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to update group! ${errorMessage(err)}`, { variant: 'error' });
 				setLoading(false);
 			});
 	};
@@ -109,7 +110,7 @@ export default function SecretSanta({ group, members }: SecretSantaProps) {
 				describeUnsentInviteEmails(unsentEmails).forEach((message) => enqueueSnackbar(`Names drawn! ${message}`, { variant: 'warning', autoHideDuration: 10000 }));
 			})
 			.catch((err) => {
-				enqueueSnackbar(`Unable to update group! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to update group! ${errorMessage(err)}`, { variant: 'error' });
 				setLoading(false);
 			});
 	};

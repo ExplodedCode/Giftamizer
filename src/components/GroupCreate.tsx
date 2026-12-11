@@ -13,6 +13,7 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
+import { errorMessage } from '../lib/contentFilter';
 
 export default function GroupCreate() {
 	const { enqueueSnackbar } = useSnackbar();
@@ -33,7 +34,7 @@ export default function GroupCreate() {
 				handleClose();
 			})
 			.catch((err) => {
-				enqueueSnackbar(`Unable to create group! ${err.message}`, { variant: 'error' });
+				enqueueSnackbar(`Unable to create group! ${errorMessage(err)}`, { variant: 'error' });
 			});
 	};
 

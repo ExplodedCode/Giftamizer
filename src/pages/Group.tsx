@@ -1,13 +1,14 @@
 import React from 'react';
 
 import { useParams, useNavigate, NavigateFunction, Link } from 'react-router-dom';
-import { useGetGroupMembers, useGetGroups, useGetLists, useGetProfile, useSetGroupPin, useSupabase } from '../lib/useSupabase';
+import { useBlockedUserIds, useGetGroupMembers, useGetGroups, useGetLists, useGetProfile, useSetGroupPin, useSupabase } from '../lib/useSupabase';
 import { Member, ProfileType } from '../lib/useSupabase/types';
 
 import { Baby, Eye, Pin, UserPlus } from 'lucide-react';
 
 import GroupSettingsDialog from '../components/GroupSettingsDialog';
 import NotFound from '../components/NotFound';
+import SafetyMenu from '../components/SafetyMenu';
 import SecretSanta from '../components/SecretSanta';
 
 import { cn } from '../lib/utils';
@@ -119,6 +120,10 @@ export default function Group() {
 	// Memoized so children (Secret Santa) get a stable array reference.
 	const visibleMembers = React.useMemo(() => members?.filter((m) => !m.invite) ?? [], [members]);
 
+	// People you've blocked (and their separate lists) get no card. They're still members, so Secret Santa keeps them.
+	const blockedIds = useBlockedUserIds();
+	const memberCards = visibleMembers.filter((m) => !blockedIds.has(m.user_id.split('_')[0]));
+
 	return (
 		<>
 			{groupsLoading || membersLoading ? (
@@ -151,6 +156,8 @@ export default function Group() {
 										</SimpleTooltip>
 
 										<GroupSettingsDialog group={groups?.find((g) => g.id === groupID)!} owner={groups?.find((g) => g.id === groupID)?.my_membership[0].owner!} />
+
+										{!owner && group && <SafetyMenu reports={[{ type: 'group', id: group.id, groupId: group.id, name: group.name, label: 'Report group' }]} />}
 									</>
 								}
 							/>
@@ -163,7 +170,7 @@ export default function Group() {
 								<div className='flex flex-wrap justify-center gap-4'>
 									<RenderSelfCard profile={profile} userId={user.id} navigate={navigate} />
 
-									{visibleMembers.map((member, index) => (
+									{memberCards.map((member, index) => (
 										<RenderMember
 											key={member.user_id}
 											index={index}

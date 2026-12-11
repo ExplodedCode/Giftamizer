@@ -6,6 +6,7 @@ import Copyright from './Copyright';
 import { GiftIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
 import { externalLinkProps } from '../lib/externalLink';
+import { CONTACT_EMAIL } from '../lib/terms';
 
 function TermsConditions() {
 	return (
@@ -73,6 +74,27 @@ function TermsConditions() {
 					At some point, we may wish to update the app. We may also wish to stop providing the app, and may terminate use of it at any time without giving notice of termination to you.
 					Unless we tell you otherwise, upon any termination, (a) the rights and licenses granted to you in these terms will end; (b) you must stop using the app.
 				</p>
+				<p id='user-content'>
+					<strong>User Content &amp; Conduct</strong>
+				</p>
+				<p>
+					Giftamizer lets you share things you create (your name, bio and photo, items, lists and groups) with the people in your groups. You are responsible for what you share.
+					There is no tolerance for objectionable or abusive content, or for abusive users. You agree not to post anything that is:
+				</p>
+				<ul>
+					<li>offensive, obscene, sexually explicit or violent;</li>
+					<li>harassing, bullying, threatening or hateful toward any person or group;</li>
+					<li>spam, a scam, or misleading; or</li>
+					<li>illegal, or that infringes someone else’s rights.</li>
+				</ul>
+				<p>
+					Giftamizer filters objectionable language, and you can report any profile, item, list or group, and block any user, from the ⋮ menu next to it. Reported content is hidden
+					from you right away, and blocking someone hides their profile, lists, items and activity from you. We review reports within 24 hours. When content breaks these terms we
+					remove it, and we remove the user who posted it from Giftamizer.
+				</p>
+				<p>
+					You can also report a concern at any time by contacting us at {CONTACT_EMAIL}.
+				</p>
 				<p>
 					<strong>Changes to This Terms and Conditions</strong>
 				</p>
@@ -80,11 +102,11 @@ function TermsConditions() {
 					I may update our Terms and Conditions from time to time. Thus, you are advised to review this page periodically for any changes. I will notify you of any changes by posting the new
 					Terms and Conditions on this page.
 				</p>
-				<p>These terms and conditions are effective as of 12/01/2020</p>
+				<p>These terms and conditions are effective as of 12/10/2026</p>
 				<p>
 					<strong>Contact Us</strong>
 				</p>
-				<p>If you have any questions or suggestions about my Terms and Conditions, do not hesitate to contact me at evan@trowbridge.tech.</p>
+				<p>If you have any questions or suggestions about my Terms and Conditions, do not hesitate to contact me at {CONTACT_EMAIL}.</p>
 			</div>
 
 			<div className='border-t border-border'>

@@ -212,3 +212,23 @@ export const useUpdateAvatar = () => {
 		},
 	);
 };
+
+/** Records that the user agreed to the current Terms (TermsGate). */
+export const useAcceptTerms = () => {
+	const queryClient = useQueryClient();
+	const { client, user } = useSupabase();
+
+	return useMutation(
+		async (terms_version: number): Promise<{ terms_version: number; terms_accepted_at: string }> => {
+			const terms_accepted_at = new Date().toISOString();
+			const { error } = await client.from('profiles').update({ terms_version, terms_accepted_at }).eq('user_id', user.id);
+			if (error) throw error;
+			return { terms_version, terms_accepted_at };
+		},
+		{
+			onSuccess: (accepted) => {
+				queryClient.setQueryData(QUERY_KEY, (prev: ProfileType | undefined) => (prev ? { ...prev, ...accepted } : prev));
+			},
+		}
+	);
+};
