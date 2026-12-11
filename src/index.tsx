@@ -20,10 +20,6 @@ import Theme from './Theme';
 
 startConnectivityMonitor(`${SUPABASE_URL}/auth/v1/health`);
 
-// Queries restored from the saved copy are stale by definition, but `refetchOnMount: false` would
-// show them forever, so each one refreshes the first time it is used.
-const restoredQueries = new Set<string>();
-
 const queryClient = new QueryClient({
 	// A refused offline write would otherwise be reported by whichever caller made it, if it reports anything
 	mutationCache: new MutationCache({
@@ -34,10 +30,15 @@ const queryClient = new QueryClient({
 	defaultOptions: {
 		queries: {
 			refetchOnWindowFocus: false,
-			refetchOnMount: (query) => {
-				if (!restoredQueries.delete(query.queryHash)) return false;
-				return isOnline() ? 'always' : false;
-			},
+			// Reload a stale query when a screen that uses it opens. It has to stay `true` and not `false`:
+			// `false` ignores staleness, so a query that already has data would never load again, and the
+			// invalidations on app resume and on reconnect (which only refetch what is on screen and mark
+			// the rest stale) would be lost. That is how new group members and new items on someone's
+			// list went missing until sign-out. Restored queries keep their old timestamps, so they are
+			// stale and reload too. Offline, keep showing what we have.
+			refetchOnMount: () => isOnline(),
+			// moving between screens within a few seconds doesn't need to reload everything
+			staleTime: 1000 * 30,
 			// keep showing what we have while offline instead of pausing on a spinner
 			networkMode: 'offlineFirst',
 			retry: (failureCount) => isOnline() && failureCount < 3,
@@ -102,9 +103,7 @@ function AppToaster() {
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 root.render(
-	<PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7 }}
-		onSuccess={() => queryClient.getQueryCache().getAll().forEach((query) => restoredQueries.add(query.queryHash))}
-	>
+	<PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7 }}>
 		<SupabaseContextProvider client={supabase}>
 			<ThemeProvider>
 				<Theme />
