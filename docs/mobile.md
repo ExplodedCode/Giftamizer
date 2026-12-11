@@ -117,6 +117,7 @@ Phones pick it up the next time the app comes to the foreground, download it in 
 
 - `npm run ota:publish -- --min-native 1.2.0` only offers the build to apps whose native version is 1.2.0 or newer. **Use this whenever a change needs native code** (a new plugin, permission or entitlement), then ship the store build; older apps keep their current web build instead of breaking.
 - `npm run ota:publish -- --pause` stops offering updates.
+- `node scripts/publish-ota.mjs --dry-run` zips `build/` and prints where it put the zip, without uploading (no keys needed). The script writes the zip itself, so it runs the same on Windows, macOS and Linux with Node 22.2 or newer; no `zip` program is needed.
 - A new store build starts from the web code inside it, and updates apply again on top.
 - **What needs a store build:** only native changes (a new plugin, permission, entitlement or Info.plist key). Options passed to a plugin from JavaScript, such as `useProperTokenExchange`, are web code and ship over the air.
 - **Build the update with the store build's values.** Besides `REACT_APP_SUPABASE_URL` and `REACT_APP_SUPABASE_ANON_KEY`, set `REACT_APP_GOOGLE_NATIVE=true` and the Google client IDs (the defaults are in `ios/App/ci_scripts/ci_post_clone.sh`). Leaving the iOS client ID out would turn native Google sign-in off on iOS.
