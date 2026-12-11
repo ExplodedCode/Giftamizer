@@ -3,7 +3,7 @@
 		"details": [
 			{
 				"appIDs": ["WNRY8387QF.com.giftamizer.giftamizer"],
-				"components": [{ "/": "/recover*" }, { "/": "/group-invite/*" }, { "/": "/signin*" }, { "/": "/groups/*" }]
+				"components": [{ "/": "*" }]
 			}
 		]
 	},
