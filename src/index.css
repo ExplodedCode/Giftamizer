@@ -137,6 +137,19 @@ body {
 	--sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 	--sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 	--sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+
+	/* How far toasts sit from the bottom (<Toaster> in index.tsx): above the system navigation, and above
+	   the mobile bottom nav while it shows (it is md:hidden, so only below 900px). */
+	--toast-bottom: calc(var(--sab) + 16px);
+}
+:root:has([data-slot='bottom-nav']) {
+	--toast-bottom: calc(4rem + var(--sab) + 12px);
+}
+@media (min-width: 900px) {
+	:root,
+	:root:has([data-slot='bottom-nav']) {
+		--toast-bottom: calc(var(--sab) + 24px);
+	}
 }
 
 /* No rubber-band scrolling past the ends, and no double-tap-zoom delay. */
