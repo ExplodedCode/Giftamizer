@@ -14,7 +14,8 @@ import { Preferences } from '@capacitor/preferences';
 import { supabase, SUPABASE_URL, SupabaseContextProvider } from './lib/useSupabase';
 import { OfflineError, isOnline, startConnectivityMonitor, subscribeOnline } from './lib/connectivity';
 import { enqueueSnackbar } from './lib/snackbar';
-import { isNative } from './lib/platform';
+import { App as CapacitorApp } from '@capacitor/app';
+import { APP_HOST, isNative } from './lib/platform';
 import { ThemeProvider, useTheme } from './components/theme/ThemeProvider';
 import Theme from './Theme';
 
@@ -111,8 +112,30 @@ function AppToaster() {
 	);
 }
 
+// The app was started from closed by a giftamizer.com link: start the router on that page. Left to the
+// appUrlOpen listener (NativeBridge), the app first renders "/" and a home-page redirect queued there can run
+// after the link's navigation and win, so the link sometimes opened the home page instead.
+// Once per app process: sessionStorage survives the reload into an over-the-air update, which must not
+// jump back to the link that started the app.
+const LAUNCH_LINK_HANDLED = 'giftamizer.launchLinkHandled';
+async function startAtLaunchLink() {
+	if (!isNative || sessionStorage.getItem(LAUNCH_LINK_HANDLED)) return;
+	sessionStorage.setItem(LAUNCH_LINK_HANDLED, '1');
+	try {
+		// never hold the first render up for long if the bridge is slow to answer
+		const launch = await Promise.race([CapacitorApp.getLaunchUrl(), new Promise<undefined>((resolve) => setTimeout(resolve, 1000))]);
+		if (!launch?.url) return;
+		const link = new URL(launch.url);
+		if (link.host === APP_HOST && window.location.pathname === '/') {
+			window.history.replaceState(null, '', `${link.pathname}${link.search}${link.hash}`);
+		}
+	} catch (error) {
+		console.error('launch link', error);
+	}
+}
+
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
-root.render(
+startAtLaunchLink().finally(() => root.render(
 	<PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7 }}>
 		<SupabaseContextProvider client={supabase}>
 			<ThemeProvider>
@@ -121,4 +144,4 @@ root.render(
 			</ThemeProvider>
 		</SupabaseContextProvider>
 	</PersistQueryClientProvider>
-);
+));

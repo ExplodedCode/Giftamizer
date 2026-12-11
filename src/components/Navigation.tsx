@@ -174,9 +174,10 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 
 	// handle homepage redirect
 	React.useEffect(() => {
-		if (location.pathname === '/' && profile?.home !== '/') {
-			navigate(profile?.home ?? '' + location.hash);
-		}
+		// Read the address as it is now, not as this render saw it: a link that opened the app may have
+		// navigated away from "/" since, and redirecting then would replace the linked page with the home page.
+		if (window.location.pathname !== '/' || !profile?.home || profile.home === '/') return;
+		navigate(`${profile.home}${window.location.hash}`, { replace: true });
 	}, [location.pathname, location.hash, profile, navigate]);
 
 	const [drawerOpen, setDrawerOpen] = React.useState(true);

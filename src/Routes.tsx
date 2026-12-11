@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 // Google Analytics
 import ReactGA from 'react-ga4';
@@ -95,7 +95,7 @@ export default function AppRoutes() {
 											<Items />
 										</ProtectedRoute>
 									) : (
-										<Navigate to={home} />
+										<HomeRedirect to={home} />
 									)
 								) : (
 									<Landing />
@@ -361,4 +361,16 @@ export function getParamsFromUrl(url: string) {
 		}
 		return obj;
 	}
+}
+
+/**
+ * Sends "/" to the person's chosen home page. Checks the address when it runs rather than when it was
+ * rendered: a link that opened the app may already have moved it elsewhere (same guard as Navigation's).
+ */
+function HomeRedirect({ to }: { to: string }) {
+	const navigate = useNavigate();
+	React.useEffect(() => {
+		if (window.location.pathname === '/') navigate(to, { replace: true });
+	}, [navigate, to]);
+	return null;
 }

@@ -128,7 +128,11 @@ export default function NativeBridge({ onLongResume }: { onLongResume: () => voi
 					}
 
 					const link = new URL(url);
-					if (link.host === APP_HOST) latest.current.navigate(`${link.pathname}${link.search}${link.hash}`);
+					if (link.host !== APP_HOST) return;
+					const target = `${link.pathname}${link.search}${link.hash}`;
+					// already there: the link that started the app is opened before the first render (index.tsx)
+					if (target === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+					latest.current.navigate(target);
 				} catch (error) {
 					console.error('appUrlOpen', error);
 				}
