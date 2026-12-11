@@ -1,14 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Google Analytics
 import ReactGA from 'react-ga4';
 
 import { useSupabase } from './useSupabase';
-import { ItemImage, ItemImageDraft, ItemStatuses, ItemType, MemberItemType } from '../types';
+import { ItemImage, ItemImageDraft, ItemStatuses, ItemType, ListType, MemberItemType } from '../types';
 import { dataUrlToFile } from '../utils';
 import { useGetProfile } from './useProfile';
 import { CLAIMED_ITEMS_QUERY_KEY } from './useMember';
+import { LISTS_QUERY_KEY } from './useLists';
 import { getSignedUrl, getSignedUrls, collectItemImageRequests, resolveItemImages, invalidateSignedUrls, ImageVersion } from '../storageUrls';
 import { applyItemOrder, ItemOrderUpdate } from '../../itemOrder';
 
@@ -126,6 +127,17 @@ async function syncItemImages(
 	}));
 }
 
+// items_lists rows point at lists(id, user_id), and every user has a list
+// with id 'default', so a list id is only meaningful together with its
+// owner. A list picked from a cache holding someone else's lists (e.g. left
+// over from another account) would fail the foreign key, or for 'default'
+// silently mean the other list. Refuse those before anything is written.
+function assertOwnLists(lists: ListType[] | undefined, ownerId: string, queryClient: QueryClient) {
+	if (!lists?.some((list) => list.user_id !== ownerId)) return;
+	queryClient.invalidateQueries(LISTS_QUERY_KEY);
+	throw new Error('Your lists are out of date. Pick the lists again and save.');
+}
+
 export const ITEMS_QUERY_KEY = ['items'];
 
 export const useGetItems = () => {
@@ -168,6 +180,8 @@ export const useCreateItem = () => {
 
 	return useMutation(
 		async (item: Omit<ItemType, 'id' | 'user_id' | 'archived' | 'deleted' | 'created_at' | 'updated_at' | 'images'> & { images?: ItemImageDraft[] }): Promise<ItemType> => {
+			assertOwnLists(item.newLists, user.id, queryClient);
+
 			const { data, error } = await client
 				.from('items')
 				.insert({
@@ -195,13 +209,13 @@ export const useCreateItem = () => {
 			}
 
 			// Add list-group relationships
-			for (let list of item.newLists!) {
+			for (let list of item.newLists ?? []) {
 				const { data: itemListData, error: listGroupError } = await client
 					.from('items_lists')
 					.insert({
 						item_id: newItem.id,
 						list_id: list.id,
-						user_id: user.id,
+						user_id: newItem.user_id,
 					})
 					.select('*, list:lists( id, name, child_list )')
 					.single();
@@ -257,10 +271,12 @@ export const useUpdateItems = () => {
 
 	return useMutation(
 		async (item: Omit<ItemType, 'archived' | 'deleted' | 'created_at' | 'updated_at' | 'images'> & { images?: ItemImageDraft[] }): Promise<ItemType> => {
+			// Only your own items can be saved (RLS), so the owner is the signed-in user.
+			assertOwnLists(item.newLists, user.id, queryClient);
+
 			const { data, error } = await client
 				.from('items')
 				.update({
-					user_id: item.user_id,
 					name: item.name,
 					description: item.description,
 					links: item.links,
@@ -276,27 +292,27 @@ export const useUpdateItems = () => {
 			if (existingImagesError) throw existingImagesError;
 			const existingImages: ItemImage[] = (existingImagesData ?? []).map((img: any) => ({ id: img.id, position: img.position }));
 
-			const images = await syncItemImages(client, item.id, item.user_id, item.images ?? [], existingImages, data.updated_at);
+			// Rows hang off the item's owner as stored, never a caller-supplied id.
+			const ownerId: string = data.user_id;
 
-			// update list-group relationships
-			const { data: listsData, error: ListsError } = await client.from('items_lists').select('*').eq('item_id', item.id);
+			const images = await syncItemImages(client, item.id, ownerId, item.images ?? [], existingImages, data.updated_at);
+
+			// update list-group relationships: link the newly picked lists, unlink the dropped ones
+			const newLists = item.newLists ?? [];
+			const { data: listsData, error: ListsError } = await client.from('items_lists').select('list_id').eq('item_id', item.id).eq('user_id', ownerId);
 			if (ListsError) throw ListsError;
-			for (let list of item.newLists!) {
-				if (!listsData?.find((l: any) => l.item_id === list.id)) {
-					const { error } = await client.from('items_lists').upsert({
-						item_id: item.id,
-						list_id: list.id,
-						user_id: user.id,
-					});
-					if (error) throw error;
-				}
+			const linkedIds = new Set((listsData ?? []).map((l: { list_id: string }) => l.list_id));
+
+			const added = newLists.filter((l) => !linkedIds.has(l.id));
+			if (added.length > 0) {
+				const { error } = await client.from('items_lists').insert(added.map((l) => ({ item_id: item.id, list_id: l.id, user_id: ownerId })));
+				if (error) throw error;
 			}
 
-			for (let list of listsData as any) {
-				if (!item.newLists?.find((l) => l.id === list.list_id)) {
-					const { error } = await client.from('items_lists').delete().eq('item_id', item.id).eq('list_id', list.list_id);
-					if (error) throw error;
-				}
+			const removed = [...linkedIds].filter((id) => !newLists.some((l) => l.id === id));
+			if (removed.length > 0) {
+				const { error } = await client.from('items_lists').delete().eq('item_id', item.id).eq('user_id', ownerId).in('list_id', removed);
+				if (error) throw error;
 			}
 
 			// update list state
@@ -313,7 +329,7 @@ export const useUpdateItems = () => {
 			// restore domains from DB
 			item.domains = data.domains;
 
-			return { ...item, images } as ItemType;
+			return { ...item, user_id: ownerId, images } as ItemType;
 		},
 		{
 			onSuccess: async (item_updated: ItemType) => {

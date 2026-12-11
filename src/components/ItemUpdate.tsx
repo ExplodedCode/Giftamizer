@@ -54,7 +54,7 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 		if (item) {
 			await updateItems
 				.mutateAsync({
-					user_id: user.id,
+					user_id: item.user_id,
 					id: item.id,
 					images: images,
 					name: name.trim(),
@@ -89,8 +89,9 @@ export default function ItemUpdate({ item, onClose, shoppingItem }: ItemUpdatePr
 			setLists(
 				item.lists?.map((l) => {
 					return {
+						// an item's lists always belong to the item's owner
 						id: l.list_id,
-						user_id: user.id,
+						user_id: item.user_id,
 						name: l.list.name,
 						child_list: l.list.child_list,
 						groups: [],

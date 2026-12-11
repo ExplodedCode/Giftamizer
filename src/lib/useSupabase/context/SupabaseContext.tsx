@@ -24,6 +24,7 @@ export const SupabaseContext = React.createContext<SupabaseContextType>({
 export const SupabaseContextProvider: React.FC<{ client: SupabaseClient; children: React.JSX.Element }> = ({ client, children }) => {
 	const [user, setUser] = React.useState<User | null | undefined>();
 	const queryClient = useQueryClient();
+	const signedInAs = React.useRef<string | null>(null);
 
 	React.useEffect(() => {
 		let active = true;
@@ -45,10 +46,18 @@ export const SupabaseContextProvider: React.FC<{ client: SupabaseClient; childre
 				clearSignedUrlCache();
 				setUser(null);
 			} else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+				// Signed in as someone else without signing out first (the dev account
+				// switcher): drop the previous person's subscriptions and URLs too. The
+				// query cache itself is wiped in index.tsx.
+				if (signedInAs.current && session && session.user.id !== signedInAs.current) {
+					client.removeAllChannels();
+					clearSignedUrlCache();
+				}
 				// supabase-js repeats SIGNED_IN when a tab regains focus. Keep the same
 				// user object then, so effects that depend on `user` don't refetch.
 				setUser((prev) => (event === 'SIGNED_IN' && prev?.id === session?.user.id ? prev : (session?.user ?? null)));
 			}
+			signedInAs.current = event === 'SIGNED_OUT' ? null : session?.user.id ?? signedInAs.current;
 		});
 
 		return () => {

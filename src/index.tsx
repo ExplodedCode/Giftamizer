@@ -77,11 +77,18 @@ subscribeOnline(() => {
 	wasOnline = nowOnline;
 });
 
-supabase.auth.onAuthStateChange((event) => {
-	if (event === 'SIGNED_OUT') {
+// Query keys aren't per person (['items'], ['lists'], ...), so a sign-in as someone else without a
+// sign-out in between (the dev account switcher does exactly that) must also wipe it. Otherwise the
+// next launch restores the previous person's lists, and saving an item against one of them fails
+// the items_lists -> lists(id, user_id) foreign key.
+let cacheOwner: string | null = null;
+supabase.auth.onAuthStateChange((event, session) => {
+	const userId = session?.user.id ?? null;
+	if (event === 'SIGNED_OUT' || (cacheOwner && userId && userId !== cacheOwner)) {
 		queryClient.clear();
 		persister.removeClient();
 	}
+	cacheOwner = event === 'SIGNED_OUT' ? null : userId ?? cacheOwner;
 });
 
 // Google Analytics
