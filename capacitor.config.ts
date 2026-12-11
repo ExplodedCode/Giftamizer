@@ -1,4 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli';
+import { execFileSync } from 'node:child_process';
 
 // read .env the way the Vite build does, so the native settings match the bundled server address
 // (variables already set in the shell win, as they do for Vite)
@@ -11,6 +12,15 @@ try {
 const supabaseUrl = process.env.REACT_APP_SUPABASE_URL || 'https://api.giftamizer.com';
 // a local dev backend over plain HTTP; never true for a release build pointed at api.giftamizer.com
 const httpBackend = supabaseUrl.startsWith('http://');
+
+// When the web code shipped inside this store build was committed (unix seconds). app-update compares it with
+// the published update's, so a fresh install or a store update is never moved back to older web code.
+let shippedCodeTime = '';
+try {
+	shippedCodeTime = execFileSync('git', ['log', '-1', '--format=%ct'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+} catch {
+	// no git: app-update then offers the current update, as before
+}
 
 const config: CapacitorConfig = {
 	appId: 'com.giftamizer.giftamizer',
@@ -50,6 +60,9 @@ const config: CapacitorConfig = {
 			channelUrl: '',
 			// the new build must call notifyAppReady() (NativeBridge) within this time or the app rolls back
 			appReadyTimeout: 15000,
+			// Our backend has no channels, so this field carries "builtin-<commit time>" to app-update with every
+			// check (see shippedCodeTime). Only setChannel() could replace it, and the app never calls it.
+			...(/^\d+$/.test(shippedCodeTime) && { defaultChannel: `builtin-${shippedCodeTime}` }),
 		},
 		SocialLogin: {
 			// only bundle what the app uses
