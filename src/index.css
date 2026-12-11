@@ -145,6 +145,17 @@ body {
 :root:has([data-slot='bottom-nav']) {
 	--toast-bottom: calc(4rem + var(--sab) + 12px);
 }
+
+/* The website's Android app prompt (AndroidAppPrompt) is a bar across the top: while it shows, the page's top
+   inset grows by its height, so headers and content start below it. Dialogs and sheets cover the bar, so they
+   keep the real inset. */
+:root:has([data-slot='app-prompt']) {
+	--sat: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--app-prompt-h, 0px));
+}
+[data-slot='dialog-content'],
+[data-slot='sheet-content'] {
+	--sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+}
 @media (min-width: 900px) {
 	:root,
 	:root:has([data-slot='bottom-nav']) {
