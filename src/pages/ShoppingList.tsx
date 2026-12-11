@@ -4,11 +4,12 @@ import { useSnackbar } from '../lib/snackbar';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingCart, Users } from 'lucide-react';
 
-import { useClaimedItems } from '../lib/useSupabase';
+import { useClaimedItems, useGetGroups } from '../lib/useSupabase';
 
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
 import { ItemStatuses, MemberItemType } from '../lib/useSupabase/types';
 import ItemCreate from '../components/ItemCreate';
+import ItemDetailDialog, { ITEM_DETAIL_PARAM } from '../components/ItemDetail';
 
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
@@ -20,6 +21,27 @@ export default function ShoppingList() {
 	const navigate = useNavigate();
 
 	const { data: items, isLoading, isError, error } = useClaimedItems();
+	const { data: groups } = useGetGroups();
+
+	// Someone else's claimed gifts open in the detail dialog; your own shopping items open the editor instead.
+	const othersItems = React.useMemo(() => items?.filter((i) => i.shopping_item === null), [items]);
+
+	// Share the gift's place on its owner's page in a group you're in, which works for everyone there
+	// (this page only lists what you claimed). Falls back to this page when no such group is known.
+	const getSharePath = React.useCallback(
+		(item: MemberItemType) => {
+			const myGroups = new Set(groups?.filter((g) => !g.my_membership[0]?.invite).map((g) => g.id));
+			for (const { lists: list } of item.items_lists ?? []) {
+				const shared = list?.lists_groups?.find((lg: { group_id: string }) => myGroups.has(lg.group_id));
+				if (shared) {
+					const member = list.child_list ? `${item.user_id}_${list.id}` : item.user_id;
+					return `/groups/${shared.group_id}/${member}?${ITEM_DETAIL_PARAM}=${encodeURIComponent(item.id)}`;
+				}
+			}
+			return undefined;
+		},
+		[groups]
+	);
 
 	React.useEffect(() => {
 		if (isError) {
@@ -81,6 +103,8 @@ export default function ShoppingList() {
 				{isLoading && <ItemCardSkeletonList />}
 
 				<ItemCreate shoppingItem />
+
+				<ItemDetailDialog items={othersItems} isLoading={isLoading} getSharePath={getSharePath} />
 			</div>
 		</>
 	);

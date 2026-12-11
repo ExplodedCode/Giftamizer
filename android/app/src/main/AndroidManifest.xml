@@ -46,6 +46,7 @@
                 <data android:pathPrefix="/recover" />
                 <data android:pathPrefix="/group-invite" />
                 <data android:pathPrefix="/signin" />
+                <data android:pathPrefix="/groups/" />
             </intent-filter>
 
         </activity>
