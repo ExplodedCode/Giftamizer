@@ -37,16 +37,14 @@
                 <data android:scheme="com.giftamizer.giftamizer" android:host="auth" />
             </intent-filter>
 
-            <!-- App Links: these giftamizer.com URLs open the app. Needs /.well-known/assetlinks.json on the site. -->
+            <!-- App Links: every giftamizer.com URL opens the app, the home page included (no path given, so even
+                 https://giftamizer.com with no trailing slash matches). NativeBridge routes it to the same page.
+                 Needs /.well-known/assetlinks.json on the site. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="giftamizer.com" />
-                <data android:pathPrefix="/recover" />
-                <data android:pathPrefix="/group-invite" />
-                <data android:pathPrefix="/signin" />
-                <data android:pathPrefix="/groups/" />
             </intent-filter>
 
         </activity>

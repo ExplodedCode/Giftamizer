@@ -56,8 +56,8 @@ The app draws edge to edge, and the page pads itself. That way the landing page'
 
 ## Links that open the app
 
-- iOS: `public/.well-known/apple-app-site-association` (paths `/recover*`, `/group-invite/*`, `/signin*`) plus the Associated Domains entitlement.
-- Android: intent filters in `AndroidManifest.xml` with `autoVerify`. Verification needs `https://giftamizer.com/.well-known/assetlinks.json` containing the SHA-256 fingerprint of the **release signing key** (and of Play App Signing's key once uploaded to Play). `public/.well-known/assetlinks.json` lists both (Play App Signing and the upload key); it goes live with the next website deploy.
+- iOS: every `https://giftamizer.com` URL (`{ "/": "*" }` in `public/.well-known/apple-app-site-association`) plus the Associated Domains entitlement. The file is served by the website, so changing it needs a website deploy, not an app build; phones refresh it through Apple's CDN within about a day. iOS still opens the website for an address typed into Safari or a link tapped on giftamizer.com itself.
+- Android: every `https://giftamizer.com` URL, the home page included (an intent filter with no path in `AndroidManifest.xml`, `autoVerify`). Store build 4 (3.0.0) predates this and gets it from a Play Console deep link patch (path pattern `/.*`, which can't match the bare domain with no slash). Verification needs `https://giftamizer.com/.well-known/assetlinks.json` containing the SHA-256 fingerprint of the **release signing key** (and of Play App Signing's key once uploaded to Play). `public/.well-known/assetlinks.json` lists both (Play App Signing and the upload key); it goes live with the next website deploy.
 - Test: `adb shell am start -a android.intent.action.VIEW -d "https://giftamizer.com/group-invite/<id>"`, or `xcrun simctl openurl booted "https://giftamizer.com/signin"`.
 
 ## Share to Giftamizer
