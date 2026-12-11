@@ -98,7 +98,17 @@ ReactGA.initialize(TRACKING_ID);
 
 function AppToaster() {
 	const { resolvedTheme } = useTheme();
-	return <Toaster richColors closeButton position='bottom-left' theme={resolvedTheme} />;
+	// clear the system navigation and the mobile bottom nav (--toast-bottom in index.css), and side insets in landscape
+	return (
+		<Toaster
+			richColors
+			closeButton
+			position='bottom-left'
+			theme={resolvedTheme}
+			offset={{ bottom: 'var(--toast-bottom)', left: 'calc(var(--sal) + 24px)', right: 'calc(var(--sar) + 24px)' }}
+			mobileOffset={{ bottom: 'var(--toast-bottom)', left: 'calc(var(--sal) + 16px)', right: 'calc(var(--sar) + 16px)' }}
+		/>
+	);
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);

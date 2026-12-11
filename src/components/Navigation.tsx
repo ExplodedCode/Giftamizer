@@ -526,7 +526,9 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 			</Sheet>
 
 			{/* ---------------------------- Mobile bottom nav ---------------------------- */}
-			<nav className='fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+var(--sab))] items-stretch border-t border-border bg-sidebar pr-[var(--sar)] pb-[var(--sab)] pl-[var(--sal)] md:hidden'>
+			<nav
+				data-slot='bottom-nav'
+				className='fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+var(--sab))] items-stretch border-t border-border bg-sidebar pr-[var(--sar)] pb-[var(--sab)] pl-[var(--sal)] md:hidden'>
 				{feedEnabled && (
 					<button
 						type='button'
