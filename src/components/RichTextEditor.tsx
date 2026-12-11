@@ -8,7 +8,6 @@ import { Markdown } from 'tiptap-markdown';
 
 import { Bold, Code, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Loader2, Quote, Strikethrough } from 'lucide-react';
 
-import { uploadImage } from '../lib/imgbb';
 import { enqueueSnackbar } from '../lib/snackbar';
 import { cn } from '../lib/utils';
 import { SimpleTooltip } from './ui/tooltip';
@@ -19,33 +18,57 @@ import { Input } from './ui/input';
 
 type RichTextEditorProps = {
 	placeholder?: string;
-	/** Called with the current content serialized as markdown (images as ![](url)). */
+	/** Called with the current content serialized as markdown (images as ![](data:image/...;base64,...)). */
 	onChangeMarkdown: (markdown: string) => void;
 	className?: string;
 };
 
+// Image types the backend's github function (and its support-images bucket) accept.
+const SUPPORTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function readAsDataUrl(file: File | Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onloadend = () => resolve(reader.result as string);
+		reader.onerror = () => reject(reader.error);
+		reader.readAsDataURL(file);
+	});
+}
+
 /**
  * TipTap-based rich text editor — replaces the vendored MUI/draft-js editor.
  * Used by the Support issue composer: content is serialized to markdown for
- * the GitHub issue body, and inline images are uploaded to imgbb so their
- * public URLs render on GitHub.
+ * the GitHub issue body. Inline images are embedded as base64 data URLs; the
+ * backend's github function saves them to the public support-images storage
+ * bucket and swaps in links before creating the issue (GitHub won't show
+ * data: images itself).
  */
 export default function RichTextEditor({ placeholder = 'Description...', onChangeMarkdown, className }: RichTextEditorProps) {
-	const [uploading, setUploading] = React.useState(false);
+	const [addingImage, setAddingImage] = React.useState(false);
 	const [linkDialog, setLinkDialog] = React.useState<{ open: boolean; value: string }>({ open: false, value: '' });
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 
 	const insertImage = React.useCallback(
 		async (file: File | Blob, editorInstance: NonNullable<ReturnType<typeof useEditor>>) => {
-			setUploading(true);
+			if (!SUPPORTED_IMAGE_TYPES.includes(file.type)) {
+				enqueueSnackbar('Only PNG, JPEG, GIF and WebP images can be added.', { variant: 'error' });
+				return;
+			}
+			if (file.size > MAX_IMAGE_BYTES) {
+				enqueueSnackbar('That image is too big. Images can be up to 10 MB.', { variant: 'error' });
+				return;
+			}
+
+			setAddingImage(true);
 			try {
-				const url = await uploadImage(file);
-				editorInstance.chain().focus().setImage({ src: url }).run();
+				const src = await readAsDataUrl(file);
+				editorInstance.chain().focus().setImage({ src }).run();
 			} catch (error) {
-				console.error('Image upload failed', error);
-				enqueueSnackbar('Image upload failed!', { variant: 'error' });
+				console.error('Unable to read image', error);
+				enqueueSnackbar("Couldn't add that image!", { variant: 'error' });
 			} finally {
-				setUploading(false);
+				setAddingImage(false);
 			}
 		},
 		[]
@@ -58,7 +81,7 @@ export default function RichTextEditor({ placeholder = 'Description...', onChang
 					openOnClick: false,
 				},
 			}),
-			Image,
+			Image.configure({ allowBase64: true }),
 			Placeholder.configure({ placeholder }),
 			Markdown,
 		],
@@ -163,12 +186,12 @@ export default function RichTextEditor({ placeholder = 'Description...', onChang
 				<div className='mx-1 h-5 w-px bg-border' />
 
 				{toolbarButton('Link', editorState?.link ?? false, openLinkDialog, <Link2 />)}
-				{toolbarButton('Upload Image', false, () => fileInputRef.current?.click(), uploading ? <Loader2 className='animate-spin' /> : <ImagePlus />, uploading)}
+				{toolbarButton('Upload Image', false, () => fileInputRef.current?.click(), addingImage ? <Loader2 className='animate-spin' /> : <ImagePlus />, addingImage)}
 
 				<input
 					ref={fileInputRef}
 					type='file'
-					accept='image/*'
+					accept={SUPPORTED_IMAGE_TYPES.join(',')}
 					className='hidden'
 					onChange={(e) => {
 						const file = e.target.files?.[0];
