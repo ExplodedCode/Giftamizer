@@ -64,8 +64,12 @@ if (!existsSync(join(buildDir, 'index.html'))) {
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 let sha = 'nogit';
+// when the code was committed (unix seconds): app-update never offers this build to a store build whose own
+// web code is newer (capacitor.config.ts sends that time as defaultChannel "builtin-<seconds>")
+let commitTime;
 try {
 	sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+	commitTime = Number(execFileSync('git', ['log', '-1', '--format=%ct'], { encoding: 'utf8' }).trim()) || undefined;
 } catch {}
 const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 12);
 const version = `${pkg.version}-ota.${stamp}.${sha}`;
@@ -84,7 +88,7 @@ if (dryRun) {
 console.log(`Uploading ${version} (${(zip.length / 1024 / 1024).toFixed(1)} MB)...`);
 await upload(`${version}.zip`, zip, 'application/zip');
 // The manifest goes last: apps only see a build once its zip is fully uploaded.
-await publishManifest({ version, path: `${version}.zip`, checksum, min_native: option('min-native', '0') });
+await publishManifest({ version, path: `${version}.zip`, checksum, min_native: option('min-native', '0'), commit_time: commitTime });
 
 console.log(`Published ${version}. Apps pick it up the next time they come to the foreground.`);
 

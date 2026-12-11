@@ -6,14 +6,33 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { CapacitorShareTarget } from '@capgo/capacitor-share-target';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { useQueryClient } from '@tanstack/react-query';
+import { X } from 'lucide-react';
 
-import { enqueueSnackbar } from '../lib/snackbar';
+import { Button } from './ui/button';
+import { closeSnackbar, enqueueSnackbar } from '../lib/snackbar';
 import { ExtractURLFromText, supabase } from '../lib/useSupabase';
 import { useTheme } from './theme/ThemeProvider';
 import { APP_HOST, NATIVE_REDIRECT, isNative, platform } from '../lib/platform';
 
 // After this long in the background the realtime sockets and in-flight state are not worth trusting.
 const LONG_AWAY_MS = 5 * 60 * 1000;
+
+// The screen someone was on when they tapped Restart for an update, so the new build reopens it.
+const UPDATE_RETURN_PATH = 'giftamizer.updateReturnPath';
+const UPDATE_SNACKBAR = 'app-update-ready';
+
+/** Switch to the downloaded web build now, coming back to the same screen. */
+async function restartIntoUpdate() {
+	localStorage.setItem(UPDATE_RETURN_PATH, `${window.location.pathname}${window.location.search}`);
+	try {
+		// applies the bundle the updater queued as next; the page is replaced and this never returns
+		await CapacitorUpdater.reload();
+	} catch (error) {
+		localStorage.removeItem(UPDATE_RETURN_PATH);
+		console.error('update reload', error);
+		enqueueSnackbar('The update could not be installed now. It will be ready the next time you open Giftamizer.', { variant: 'error' });
+	}
+}
 
 /**
  * Everything the iOS/Android app needs from the operating system that a website does not:
@@ -38,6 +57,56 @@ export default function NativeBridge({ onLongResume }: { onLongResume: () => voi
 
 		const handles: Promise<{ remove: () => Promise<void> }>[] = [];
 		let wentAway = 0;
+
+		// This build was started from the update prompt: go back to the screen the person left.
+		const returnTo = localStorage.getItem(UPDATE_RETURN_PATH);
+		if (returnTo) {
+			localStorage.removeItem(UPDATE_RETURN_PATH);
+			if (returnTo.startsWith('/') && returnTo !== '/') latest.current.navigate(returnTo, { replace: true });
+		}
+
+		// Over-the-air updates: the updater checks each time the app opens and downloads a newer web build
+		// in the background. Once it is ready, offer to restart into it now. Ignored, it still installs the
+		// next time the app goes to the background, so the next open runs it (docs/mobile.md).
+		let offered = false;
+		const offerUpdate = () => {
+			if (offered) return;
+			offered = true;
+			enqueueSnackbar('A new version of Giftamizer is ready.', {
+				key: UPDATE_SNACKBAR,
+				persist: true,
+				action: (key) => (
+					<React.Fragment>
+						<Button
+							variant='secondary'
+							size='sm'
+							onClick={() => {
+								closeSnackbar(key);
+								restartIntoUpdate();
+							}}
+						>
+							Restart
+						</Button>
+						<button type='button' aria-label='close' className='cursor-pointer rounded-md p-1 opacity-70 hover:opacity-100' onClick={() => closeSnackbar(key)}>
+							<X className='size-4' />
+						</button>
+					</React.Fragment>
+				),
+			});
+		};
+		handles.push(
+			CapacitorUpdater.addListener('updaterEvent', (event) => {
+				if (event.type === 'updateAvailable') offerUpdate();
+			})
+		);
+		// a download that finished before this listener was attached is already queued as the next build.
+		// With nothing queued iOS answers {} and Android null; never offer the built-in or a broken bundle.
+		Promise.all([CapacitorUpdater.getNextBundle(), CapacitorUpdater.current()])
+			.then(([next, { bundle }]) => {
+				const ready = !!next?.id && !['builtin', 'unknown'].includes(next.id) && (next.status === 'pending' || next.status === 'success');
+				if (ready && next.id !== bundle.id) offerUpdate();
+			})
+			.catch((error) => console.error('getNextBundle', error));
 
 		// A link opened the app: either sign-in coming back from the system browser, or a
 		// https://giftamizer.com/... universal/app link (invites, password reset).
