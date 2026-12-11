@@ -1,13 +1,14 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { Baby, ChevronLeft, ChevronRight, ClipboardList, EllipsisVertical, ExternalLink, Gift, Heart, Images, X } from 'lucide-react';
+import { Baby, ClipboardList, EllipsisVertical, ExternalLink, Gift, Heart, Images, X } from 'lucide-react';
 
 import ItemCardMenu from './ItemCardMenu';
 import SafetyMenu from './SafetyMenu';
 import { NO_DRAG_ATTR } from './SortableList';
 import ItemStatus from './ItemStatus';
 import ItemUpdate from '../components/ItemUpdate';
+import { getItemOwner, useOpenItemDetail } from './ItemDetail';
 
 import { ExtractDomain, StandardizeURL, useGetProfile } from '../lib/useSupabase';
 import { ItemType, MemberItemType } from '../lib/useSupabase/types';
@@ -22,6 +23,7 @@ import { SimpleTooltip } from './ui/tooltip';
 import { UserAvatar } from './ui/avatar';
 import { externalLinkProps } from '../lib/externalLink';
 import { StorageImage } from './ui/storage-image';
+import { ImageCarousel } from './ui/image-carousel';
 
 export type ItemCardProps = {
 	index: number;
@@ -58,15 +60,15 @@ export default function ItemCard({ index, item, editable, showStatus, overlay, g
 		navigate('#item-edit'); // open dialog
 	};
 
-	// Child lists surface under the list's own name and avatar, not the managing parent's.
-	const ownerList = 'profile' in item ? item.items_lists?.[0]?.lists : undefined;
-	const ownerProfile = 'profile' in item ? item.profile : undefined;
-	const ownerName = ownerList?.child_list ? ownerList.name : ownerProfile ? `${ownerProfile.first_name} ${ownerProfile.last_name}` : undefined;
-	const ownerImage = (ownerList?.child_list ? ownerList.image : ownerProfile?.image) ?? '/defaultAvatar.png';
+	// Someone else's item opens its detail dialog; the page renders <ItemDetailDialog>.
+	const canView = !editable && !overlay;
+	const openItemDetail = useOpenItemDetail();
+
+	const { name: ownerName, image: ownerImage, person } = getItemOwner(item);
 
 	// Report / Block for someone else's item (SafetyMenu hides itself for your own).
 	const showSafety = !editable && !overlay;
-	const ownerPerson = ownerProfile ? `${ownerProfile.first_name} ${ownerProfile.last_name}`.trim() : ownerPersonName;
+	const ownerPerson = person ?? ownerPersonName;
 
 	const showClaim = showStatus ?? (!editable || !!item.shopping_item);
 	const showChips = !!profile?.enable_lists && (item.lists?.length ?? 0) > 0;
@@ -95,7 +97,7 @@ export default function ItemCard({ index, item, editable, showStatus, overlay, g
 		<>
 			<Card
 				inert={overlay || undefined}
-				className={cn('overflow-hidden transition-shadow', canEdit && 'hover:shadow-md', overlay && 'pointer-events-none scale-[1.02] shadow-2xl ring-2 ring-primary/40')}
+				className={cn('overflow-hidden transition-shadow', (canEdit || canView) && 'hover:shadow-md', overlay && 'pointer-events-none scale-[1.02] shadow-2xl ring-2 ring-primary/40')}
 			>
 				<div className='relative isolate flex gap-3 p-3 sm:gap-4 sm:p-4'>
 					{/* Full-row edit target. A sibling overlay rather than a wrapper: a <button> may not contain
@@ -112,12 +114,23 @@ export default function ItemCard({ index, item, editable, showStatus, overlay, g
 							className='absolute inset-0 cursor-pointer rounded-xl outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring/50'
 						/>
 					)}
+					{canView && (
+						<button
+							type='button'
+							data-slot='item-card-view'
+							aria-label={`View details for ${item.name}`}
+							onClick={() => openItemDetail(item.id)}
+							className='absolute inset-0 cursor-pointer rounded-xl outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring/50'
+						/>
+					)}
 
 					{images[0]?.url ? (
 						<button
 							type='button'
 							aria-label={`View image of ${item.name}`}
 							onClick={() => {
+								// the detail dialog has its own gallery
+								if (canView) return openItemDetail(item.id);
 								setGalleryIndex(0);
 								setGalleryOpen(true);
 							}}
@@ -240,35 +253,15 @@ export default function ItemCard({ index, item, editable, showStatus, overlay, g
 					}}
 				>
 					<DialogContent size='lg' hideCloseButton className='overflow-hidden p-0'>
-						<div className='relative'>
-							<SimpleTooltip title='Click to hide image' side='top'>
-								<StorageImage src={images[galleryIndex]?.url ?? ''} alt={item.name} className='w-full cursor-zoom-out' onClick={() => setGalleryOpen(false)} />
-							</SimpleTooltip>
-	
-							{images.length > 1 && (
-								<>
-									<button
-										type='button'
-										aria-label='Previous image'
-										onClick={() => setGalleryIndex((i) => (i - 1 + images.length) % images.length)}
-										className='absolute top-1/2 left-2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1.5 text-white transition-colors hover:bg-black/70'
-									>
-										<ChevronLeft className='size-5' />
-									</button>
-									<button
-										type='button'
-										aria-label='Next image'
-										onClick={() => setGalleryIndex((i) => (i + 1) % images.length)}
-										className='absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-1.5 text-white transition-colors hover:bg-black/70'
-									>
-										<ChevronRight className='size-5' />
-									</button>
-									<span className='absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white'>
-										{galleryIndex + 1} / {images.length}
-									</span>
-								</>
-							)}
-						</div>
+						<ImageCarousel
+							images={images}
+							index={galleryIndex}
+							onIndexChange={setGalleryIndex}
+							alt={item.name}
+							imageClassName='max-h-[85dvh] object-contain'
+							onImageClick={() => setGalleryOpen(false)}
+							imageTooltip='Click to hide image'
+						/>
 					</DialogContent>
 				</Dialog>
 			)}

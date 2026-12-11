@@ -39,7 +39,14 @@ export default function DevAccountSwitcher() {
 		setError(null);
 		setLoading(true);
 
-		const { data, error } = await client.from('profiles').select('user_id, email, first_name, last_name').order('first_name');
+		// RLS hides other users' profiles (and all of them when signed out), so
+		// list through the service role client when it's configured.
+		const adminClient = getDevAdminClient();
+		if (!adminClient) {
+			setError('Missing REACT_APP_SUPABASE_SERVICE_ROLE_KEY - set it in .env (see .env.example) to list and switch accounts.');
+		}
+		const listClient = adminClient ?? client;
+		const { data, error } = await listClient.from('profiles').select('user_id, email, first_name, last_name').order('first_name');
 		if (error) {
 			setError(error.message);
 		} else {

@@ -11,6 +11,7 @@ import NotFound from '../components/NotFound';
 import SafetyMenu, { SafetyMenuReport } from '../components/SafetyMenu';
 import { Button } from '../components/ui/button';
 import ItemCard, { ItemCardSkeletonList } from '../components/ItemCard';
+import ItemDetailDialog from '../components/ItemDetail';
 import { DemoStatusButton } from '../components/ItemStatus';
 import { Tip } from '../components/onboarding/Tip';
 import { ItemStatuses, MemberItemType } from '../lib/useSupabase/types';
@@ -175,6 +176,9 @@ function MemberItems() {
 												<p className='text-xl font-medium'>No {items?.length !== 0 ? 'available ' : ''}items are shared with this group.</p>
 											</div>
 										)}
+
+										{/* Opens from ?item=<id>, including items the claimed filter hides, so a shared link always works. */}
+										<ItemDetailDialog items={items} isLoading={memberLoading} groupId={groupID} ownerPersonName={ownerName} />
 									</div>
 								)}
 							</div>
