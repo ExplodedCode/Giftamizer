@@ -97,11 +97,12 @@ export default function ItemCard({ index, item, editable, showStatus, overlay, g
 				inert={overlay || undefined}
 				className={cn('overflow-hidden transition-shadow', canEdit && 'hover:shadow-md', overlay && 'pointer-events-none scale-[1.02] shadow-2xl ring-2 ring-primary/40')}
 			>
-				<div className='relative flex gap-3 p-3 sm:gap-4 sm:p-4'>
+				<div className='relative isolate flex gap-3 p-3 sm:gap-4 sm:p-4'>
 					{/* Full-row edit target. A sibling overlay rather than a wrapper: a <button> may not contain
 					    the image button, chips, links or menu below it, and this way no descendant needs
 					    stopPropagation — they simply paint above it via `relative z-10`. Trade-off: title and
-					    description text is not selectable on your own cards. */}
+					    description text is not selectable on your own cards. `isolate` on this row keeps those
+					    z-10 layers inside the card, so they don't paint over the sticky PageHeader (#116). */}
 					{canEdit && (
 						<button
 							type='button'
