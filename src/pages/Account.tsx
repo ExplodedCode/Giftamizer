@@ -15,6 +15,7 @@ import EmailEditor from '../components/EmailEditor';
 import ImageCropper from '../components/ImageCropper';
 import HomeSelector from '../components/HomeSelector';
 import { FEATURE_COPY } from '../components/onboarding/copy';
+import { useDemo } from '../lib/demo/DemoContext';
 
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
@@ -109,6 +110,7 @@ export default function Account() {
 
 	const { client, user } = useSupabase();
 	const { data: profile } = useGetProfile();
+	const demo = useDemo();
 
 	const [firstName, setFirstName] = React.useState('');
 	const [lastName, setLastName] = React.useState('');
@@ -555,6 +557,21 @@ export default function Account() {
 
 				<Separator />
 
+				{demo.isDemo ? (
+					<div className='flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4'>
+						<p className='flex items-center gap-2 font-semibold'>
+							<Sparkles className='size-4 text-primary' />
+							Account tools appear once you create an account
+						</p>
+						<p className='text-sm text-muted-foreground'>
+							Changing your email, downloading your data and deleting your account aren’t part of the demo. Create a free account and everything you added here comes with you.
+						</p>
+						<div>
+							<Button onClick={() => demo.convert()}>Create free account</Button>
+						</div>
+					</div>
+				) : (
+					<>
 				<div className='flex flex-col gap-3'>
 					<h2 className='text-xl font-semibold'>Danger Zone</h2>
 
@@ -616,6 +633,8 @@ export default function Account() {
 						{dataExports?.map((dataExport) => <DataExportRow key={dataExport.id} dataExport={dataExport} />)}
 					</div>
 				</div>
+					</>
+				)}
 
 				<AppVersion />
 			</div>

@@ -21,6 +21,7 @@ import { Confetti } from './Confetti';
 import { FEATURE_COPY } from './copy';
 import { CURRENT_TERMS_VERSION } from '../../lib/terms';
 import { errorMessage } from '../../lib/contentFilter';
+import { useDemo } from '../../lib/demo/DemoContext';
 
 const STEPS = ['welcome', 'profile', 'sharing', 'tidy', 'done'] as const;
 const LAST_STEP = STEPS.length - 1;
@@ -263,6 +264,8 @@ function StepHeader({ title, description, className }: { title: React.ReactNode;
 }
 
 function WelcomeStep({ firstName, returning }: { firstName: string; returning: boolean }) {
+	const { isDemo } = useDemo();
+
 	return (
 		<div className='flex flex-col items-center text-center'>
 			<div className='relative mb-6 flex size-28 items-center justify-center rounded-full bg-gradient-to-br from-primary/20 to-primary/5'>
@@ -274,9 +277,13 @@ function WelcomeStep({ firstName, returning }: { firstName: string; returning: b
 
 			<StepHeader
 				className='mb-8'
-				title={returning ? `Welcome back, ${firstName}!` : `Welcome to Giftamizer, ${firstName}!`}
+				title={isDemo ? 'Welcome to the Giftamizer demo!' : returning ? `Welcome back, ${firstName}!` : `Welcome to Giftamizer, ${firstName}!`}
 				description={
-					returning ? 'We’ve made getting started simpler. Take a minute to check a few settings. Everything here is optional.' : 'Let’s get you set up. It takes less than a minute.'
+					isDemo
+						? 'You’re Jordan, with a sample family and friends to explore. Try anything: nothing is saved unless you create an account.'
+						: returning
+							? 'We’ve made getting started simpler. Take a minute to check a few settings. Everything here is optional.'
+							: 'Let’s get you set up. It takes less than a minute.'
 				}
 			/>
 

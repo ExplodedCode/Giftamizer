@@ -7,19 +7,20 @@ import './index.css';
 import ReactGA from 'react-ga4';
 
 import { Toaster } from 'sonner';
-import { MutationCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { Preferences } from '@capacitor/preferences';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase, SUPABASE_URL, SupabaseContextProvider } from './lib/useSupabase';
-import { OfflineError, isOnline, startConnectivityMonitor, subscribeOnline } from './lib/connectivity';
+import { OfflineError, isOnline, setOnline, startConnectivityMonitor, subscribeOnline } from './lib/connectivity';
 import { enqueueSnackbar } from './lib/snackbar';
 import { App as CapacitorApp } from '@capacitor/app';
 import { APP_HOST, isNative } from './lib/platform';
+import { hasDemoHistory, isDemoMode } from './lib/demo/flag';
+import { DemoControls, DemoProvider } from './lib/demo/DemoContext';
 import { ThemeProvider, useTheme } from './components/theme/ThemeProvider';
 import Theme from './Theme';
-
-startConnectivityMonitor(`${SUPABASE_URL}/auth/v1/health`);
 
 const queryClient = new QueryClient({
 	// A refused offline write would otherwise be reported by whichever caller made it, if it reports anything
@@ -134,14 +135,60 @@ async function startAtLaunchLink() {
 	}
 }
 
+/**
+ * Demo mode (lib/demo): this tab runs on sample data in the browser. The demo code is only loaded
+ * then. Returns null when there's no demo to open, and the app starts as usual.
+ */
+async function openDemo(): Promise<{ client: SupabaseClient; controls: DemoControls } | null> {
+	if (!isDemoMode()) return null;
+	try {
+		const session = await import('./lib/demo/session');
+		const demo = await session.openDemo();
+		if (!demo) return null;
+		// signing out of the demo (the account menu, a failed profile load) leaves it
+		demo.client.auth.onAuthStateChange((event) => {
+			if (event === 'SIGNED_OUT') session.exitDemo();
+		});
+		return { client: demo.client, controls: { isDemo: true, exit: session.exitDemo, convert: () => session.convertDemo(demo.db) } };
+	} catch (error) {
+		console.error('[demo] could not start the demo', error);
+		return null;
+	}
+}
+
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
-startAtLaunchLink().finally(() => root.render(
-	<PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7 }}>
-		<SupabaseContextProvider client={supabase}>
+
+async function start() {
+	await startAtLaunchLink().catch(() => undefined);
+	const demo = await openDemo();
+
+	const app = (client: SupabaseClient) => (
+		<SupabaseContextProvider client={client}>
 			<ThemeProvider>
 				<Theme />
 				<AppToaster />
 			</ThemeProvider>
 		</SupabaseContextProvider>
-	</PersistQueryClientProvider>
-));
+	);
+
+	if (demo) {
+		// Nothing in the demo needs the server, and its data must never land in the saved query cache
+		setOnline(true);
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<DemoProvider value={demo.controls}>{app(demo.client)}</DemoProvider>
+			</QueryClientProvider>
+		);
+		return;
+	}
+
+	startConnectivityMonitor(`${SUPABASE_URL}/auth/v1/health`);
+	if (hasDemoHistory()) import('./lib/demo/session').then((session) => session.tidyDemos()).catch(() => undefined);
+	root.render(
+		<PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7 }}>
+			{app(supabase)}
+		</PersistQueryClientProvider>
+	);
+}
+
+start();

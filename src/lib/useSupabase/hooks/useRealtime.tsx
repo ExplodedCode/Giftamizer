@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 
 import { useSupabase } from './useSupabase';
+import { isDemoClient } from '../../demo/flag';
 
 type ChangeEvent = '*' | 'INSERT' | 'UPDATE' | 'DELETE';
 
@@ -37,7 +38,8 @@ export function useRealtime<T extends { [key: string]: any } = { [key: string]: 
 	});
 
 	React.useEffect(() => {
-		if (!enabled) return;
+		// the demo (lib/demo) has no server to push changes, and every change is the user's own
+		if (!enabled || isDemoClient(client)) return;
 
 		const topic = `${schema}:${table}${filter ? `:${filter}` : ''}#${++channelSeq}`;
 		const channel = client

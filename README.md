@@ -168,6 +168,7 @@ docs/           developer docs
 - [Mobile apps](docs/mobile.md)
 - [Contributing](docs/contributing.md)
 - [Security](docs/security.md)
+- [Demo mode](docs/demo-mode.md)
 - [Promo video and store assets](promo/README.md)
 
 ## License

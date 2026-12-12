@@ -5,6 +5,7 @@
 > - [todo](./todo.md)
 > - [Contributing](./contributing.md)
 > - [Security](./security.md)
+> - [Demo mode](./demo-mode.md)
 > - [Create React App Documentation](./create-react-app.md)
 > ---
 
