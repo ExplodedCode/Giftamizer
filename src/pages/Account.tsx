@@ -572,67 +572,67 @@ export default function Account() {
 					</div>
 				) : (
 					<>
-				<div className='flex flex-col gap-3'>
-					<h2 className='text-xl font-semibold'>Danger Zone</h2>
+						<div className='flex flex-col gap-3'>
+							<h2 className='text-xl font-semibold'>Danger Zone</h2>
 
-					<div className='flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4'>
-						<p className='flex items-center gap-2 font-semibold text-destructive'>
-							<TriangleAlert className='size-4' />
-							Delete Account
-						</p>
-
-						{groupsWithoutCoOwner && groupsWithoutCoOwner.length > 0 ? (
-							<>
-								<p className='text-sm'>
-									Your account is currently an owner of {groupsWithoutCoOwner.length > 1 ? 'these groups' : 'this group'}:{' '}
-									{groupsWithoutCoOwner.map((g, i) => (
-										<React.Fragment key={i}>
-											<Link to={`/groups/${g.id}#group-settings`} className='text-primary underline-offset-4 hover:underline'>
-												{g.name}
-											</Link>
-											{i !== groupsWithoutCoOwner.length - 1 && ', '}
-										</React.Fragment>
-									))}
+							<div className='flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4'>
+								<p className='flex items-center gap-2 font-semibold text-destructive'>
+									<TriangleAlert className='size-4' />
+									Delete Account
 								</p>
-								<p className='text-sm'>You must add another owner or delete {groupsWithoutCoOwner.length > 1 ? 'these groups' : 'this group'} before you can delete your account.</p>
-							</>
-						) : (
-							<p className='text-sm font-bold'>This action is permanent! All user data will be deleted.</p>
-						)}
 
-						<div>
-							<Button
-								variant='outline'
-								className='border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
-								disabled={!groupsWithoutCoOwner || groupsWithoutCoOwner.length > 0}
-								onClick={() => navigate('#my-account-delete')}
-							>
-								Delete My Account
-							</Button>
+								{groupsWithoutCoOwner && groupsWithoutCoOwner.length > 0 ? (
+									<>
+										<p className='text-sm'>
+											Your account is currently an owner of {groupsWithoutCoOwner.length > 1 ? 'these groups' : 'this group'}:{' '}
+											{groupsWithoutCoOwner.map((g, i) => (
+												<React.Fragment key={i}>
+													<Link to={`/groups/${g.id}#group-settings`} className='text-primary underline-offset-4 hover:underline'>
+														{g.name}
+													</Link>
+													{i !== groupsWithoutCoOwner.length - 1 && ', '}
+												</React.Fragment>
+											))}
+										</p>
+										<p className='text-sm'>You must add another owner or delete {groupsWithoutCoOwner.length > 1 ? 'these groups' : 'this group'} before you can delete your account.</p>
+									</>
+								) : (
+									<p className='text-sm font-bold'>This action is permanent! All user data will be deleted.</p>
+								)}
+
+								<div>
+									<Button
+										variant='outline'
+										className='border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
+										disabled={!groupsWithoutCoOwner || groupsWithoutCoOwner.length > 0}
+										onClick={() => navigate('#my-account-delete')}
+									>
+										Delete My Account
+									</Button>
+								</div>
+							</div>
 						</div>
-					</div>
-				</div>
 
-				<Separator />
+						<Separator />
 
-				<div id='privacy' ref={privacyRef} className='flex scroll-mt-16 flex-col gap-3'>
-					<h2 className='text-lg font-semibold'>Privacy</h2>
+						<div id='privacy' ref={privacyRef} className='flex scroll-mt-16 flex-col gap-3'>
+							<h2 className='text-lg font-semibold'>Privacy</h2>
 
-					<div className='flex flex-col divide-y divide-border rounded-xl border border-border'>
-						<HelpRow
-							icon={<Download />}
-							title='Request my data'
-							description='Get a copy of your profile, items, lists, groups and photos, plus a page to browse it all. Each download is available for 14 days.'
-							action={
-								<Button variant='outline' size='sm' loading={requestDataExport.isLoading} disabled={exportProcessing} onClick={handleRequestDataExport}>
-									Request
-								</Button>
-							}
-						/>
+							<div className='flex flex-col divide-y divide-border rounded-xl border border-border'>
+								<HelpRow
+									icon={<Download />}
+									title='Request my data'
+									description='Get a copy of your profile, items, lists, groups and photos, plus a page to browse it all. Each download is available for 14 days.'
+									action={
+										<Button variant='outline' size='sm' loading={requestDataExport.isLoading} disabled={exportProcessing} onClick={handleRequestDataExport}>
+											Request
+										</Button>
+									}
+								/>
 
-						{dataExports?.map((dataExport) => <DataExportRow key={dataExport.id} dataExport={dataExport} />)}
-					</div>
-				</div>
+								{dataExports?.map((dataExport) => <DataExportRow key={dataExport.id} dataExport={dataExport} />)}
+							</div>
+						</div>
 					</>
 				)}
 

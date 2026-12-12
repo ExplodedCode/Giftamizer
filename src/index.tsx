@@ -22,6 +22,11 @@ import { DemoControls, DemoProvider } from './lib/demo/DemoContext';
 import { ThemeProvider, useTheme } from './components/theme/ThemeProvider';
 import Theme from './Theme';
 
+// A tab running the demo (lib/demo) never talks to the server, so it doesn't watch it either
+const startedInDemo = isDemoMode();
+const startMonitor = () => startConnectivityMonitor(`${SUPABASE_URL}/auth/v1/health`);
+if (!startedInDemo) startMonitor();
+
 const queryClient = new QueryClient({
 	// A refused offline write would otherwise be reported by whichever caller made it, if it reports anything
 	mutationCache: new MutationCache({
@@ -182,7 +187,7 @@ async function start() {
 		return;
 	}
 
-	startConnectivityMonitor(`${SUPABASE_URL}/auth/v1/health`);
+	if (startedInDemo) startMonitor(); // the demo couldn't open, so this is the normal app after all
 	if (hasDemoHistory()) import('./lib/demo/session').then((session) => session.tidyDemos()).catch(() => undefined);
 	root.render(
 		<PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7 }}>
