@@ -7,10 +7,12 @@ import { GroupType, ListType, UserRoles } from '../lib/useSupabase/types';
 
 import { TransitionGroup } from 'react-transition-group';
 import Snowfall from 'react-snowfall';
-import { Archive, ChevronDown, ChevronUp, CircleHelp, ClipboardList, LogOut, Menu, Newspaper, Podcast, Settings, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { Archive, ChevronDown, ChevronUp, CircleHelp, ClipboardList, LogOut, Menu, Newspaper, Podcast, Settings, ShoppingCart, Trash2, UserPlus, Users, X } from 'lucide-react';
 
 import Notifications from './Notifications';
 import OfflineBanner from './OfflineBanner';
+import DemoBanner, { DemoExitDialog } from './DemoBanner';
+import { useDemo } from '../lib/demo/DemoContext';
 import PullToRefresh from './PullToRefresh';
 import GettingStartedChecklist from './onboarding/GettingStartedChecklist';
 import { ProgressRing } from './onboarding/ProgressRing';
@@ -160,6 +162,8 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 
 	const { client, user } = useSupabase();
 	const { data: profile, isLoading, refetch: refetchProfile } = useGetProfile();
+	const demo = useDemo();
+	const [demoExitOpen, setDemoExitOpen] = React.useState(false);
 
 	const { data: groups } = useGetGroups();
 	const { data: lists } = useGetLists();
@@ -448,15 +452,28 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 								</Link>
 							</DropdownMenuItem>
 
-							<DropdownMenuItem
-								onClick={() => {
-									client.auth.signOut();
-									navigate('/signin');
-								}}
-							>
-								<LogOut />
-								Logout
-							</DropdownMenuItem>
+							{demo.isDemo ? (
+								<>
+									<DropdownMenuItem onClick={() => demo.convert()}>
+										<UserPlus />
+										Create free account
+									</DropdownMenuItem>
+									<DropdownMenuItem onClick={() => setDemoExitOpen(true)}>
+										<LogOut />
+										Exit demo
+									</DropdownMenuItem>
+								</>
+							) : (
+								<DropdownMenuItem
+									onClick={() => {
+										client.auth.signOut();
+										navigate('/signin');
+									}}
+								>
+									<LogOut />
+									Logout
+								</DropdownMenuItem>
+							)}
 
 							{supportConfigured && (
 								<>
@@ -493,12 +510,15 @@ const Navigation: React.FC<{ children: React.JSX.Element }> = ({ children }) => 
 					drawerOpen ? MAIN_OPEN : MAIN_CLOSED,
 				)}
 			>
+				<DemoBanner />
 				<OfflineBanner />
 				<PullToRefresh />
 				<div id={APP_SCROLL_ID} className='min-h-0 flex-1 overflow-y-auto overscroll-none pb-4 md:pb-8'>
 					{children}
 				</div>
 			</main>
+
+			{demo.isDemo && <DemoExitDialog open={demoExitOpen} onOpenChange={setDemoExitOpen} />}
 
 			{/* ---------------------------- Mobile nav drawer ---------------------------- */}
 			<Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>

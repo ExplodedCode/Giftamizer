@@ -4,6 +4,7 @@ import { ArrowLeftRight } from 'lucide-react';
 
 import { useSupabase } from '../lib/useSupabase';
 import { getDevAdminClient } from '../lib/useSupabase/devAdminClient';
+import { isDemoClient } from '../lib/demo/flag';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -32,7 +33,8 @@ export default function DevAccountSwitcher() {
 	const [switchingTo, setSwitchingTo] = React.useState<string | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 
-	if (import.meta.env.MODE !== 'development') return null;
+	// the demo (lib/demo) has no real accounts to switch between
+	if (import.meta.env.MODE !== 'development' || isDemoClient(client)) return null;
 
 	const handleOpen = async () => {
 		setOpen(true);

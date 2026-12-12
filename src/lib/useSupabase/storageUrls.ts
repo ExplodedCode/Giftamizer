@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 
 import { ItemImage } from './types';
+import { isDemoClient, resolveDemoImage } from '../demo/flag';
 
 // Buckets are private - RLS on storage.objects decides who can actually get a
 // signed URL for a given file (see Giftamizer-Supabase's
@@ -43,6 +44,9 @@ export async function getSignedUrls(client: SupabaseClient, bucket: string, requ
 	// path -> the version asked for (a path asked for twice keeps the last one)
 	const wanted = new Map<string, string | undefined>();
 	requests.forEach((r) => (typeof r === 'string' ? wanted.set(r, undefined) : wanted.set(r.path, versionKey(r.version))));
+
+	// Demo pictures live in the browser (lib/demo): nothing to sign or cache
+	if (isDemoClient(client)) return Object.fromEntries([...wanted.keys()].map((path) => [path, resolveDemoImage(bucket, path)]));
 
 	const owner = await cacheOwner(client);
 	const cached = owner ? readEntries(owner) : {};

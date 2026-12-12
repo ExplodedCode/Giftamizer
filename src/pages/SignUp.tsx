@@ -8,7 +8,8 @@ import { safeRedirect } from '../lib/utils';
 import { CURRENT_TERMS_VERSION } from '../lib/terms';
 import { canUseGoogle } from '../lib/platform';
 
-import { Lock } from 'lucide-react';
+import { Lock, Sparkles } from 'lucide-react';
+import { getPendingImportId, setPendingImportUser } from '../lib/demo/flag';
 
 import { AppleIcon, GoogleIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
@@ -39,6 +40,31 @@ export default function SignUp() {
 	const [password, setPassword] = React.useState('');
 	const [agreed, setAgreed] = React.useState(false);
 
+	// Came from the demo with "Create free account": what they made there is waiting (DemoImportGate)
+	const [fromDemo, setFromDemo] = React.useState(() => searchParams.get('demo') === '1' && !!getPendingImportId());
+	React.useEffect(() => {
+		if (!fromDemo) return;
+		let active = true;
+		(async () => {
+			const { loadPendingImport } = await import('../lib/demo/session');
+			const record = await loadPendingImport();
+			if (!active) return;
+			if (!record) return setFromDemo(false);
+			// the name they gave the demo account, if they changed it
+			const { changedName } = await import('../lib/demo/importer');
+			const name = changedName(record);
+			if (active && name) {
+				setFirstName((current) => current || name.first_name);
+				setLastName((current) => current || name.last_name);
+			}
+		})().catch(() => undefined);
+		return () => {
+			active = false;
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+	const backToDemo = () => import('../lib/demo/session').then((session) => session.resumeDemo());
+
 	const handleSubmit = async () => {
 		const { error, data } = await client.auth.signUp({
 			email: email.trim(),
@@ -53,6 +79,9 @@ export default function SignUp() {
 				},
 			},
 		});
+
+		// the demo waiting for this account is offered to it alone (DemoImportGate), before it signs in
+		if (data.user && fromDemo) setPendingImportUser(data.user.id);
 
 		if (data.user && setUser) {
 			setUser(data.user);
@@ -102,6 +131,18 @@ export default function SignUp() {
 					<Lock className='size-5' />
 				</span>
 				<h1 className='mt-3 text-center text-2xl font-semibold tracking-tight'>Create your Giftamizer Account</h1>
+
+				{fromDemo && (
+					<div className='mt-4 flex w-full max-w-sm items-start gap-2.5 rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm'>
+						<Sparkles className='mt-0.5 size-4 shrink-0 text-primary' aria-hidden />
+						<div className='flex flex-col gap-1'>
+							<p>Everything you added in the demo comes with you.</p>
+							<button type='button' onClick={backToDemo} className='w-fit cursor-pointer text-primary underline-offset-4 hover:underline'>
+								Back to the demo
+							</button>
+						</div>
+					</div>
+				)}
 
 				<div className='mt-4 flex w-full max-w-sm flex-col gap-4'>
 					<div className='flex justify-center gap-3'>

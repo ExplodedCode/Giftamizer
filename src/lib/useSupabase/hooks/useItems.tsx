@@ -7,6 +7,7 @@ import ReactGA from 'react-ga4';
 import { useSupabase } from './useSupabase';
 import { ItemImage, ItemImageDraft, ItemStatuses, ItemType, ListType, MemberItemType } from '../types';
 import { dataUrlToFile } from '../utils';
+import { randomId } from '../../utils';
 import { useGetProfile } from './useProfile';
 import { CLAIMED_ITEMS_QUERY_KEY } from './useMember';
 import { LISTS_QUERY_KEY } from './useLists';
@@ -44,7 +45,7 @@ async function syncItemImages(
 		img,
 		position,
 		isNew: !img.id,
-		id: img.id ?? crypto.randomUUID(),
+		id: img.id ?? randomId(),
 		hasUpload: !!img.url?.startsWith('data:'),
 	}));
 	const newRows = planned.filter((p) => p.isNew).map((p) => ({ id: p.id, item_id: itemId, user_id: userId, position: p.position }));

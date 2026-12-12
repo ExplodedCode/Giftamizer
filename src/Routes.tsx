@@ -17,6 +17,7 @@ import GroupInvite from './pages/GroupInvite';
 import UpdatePassword from './pages/UpdatePassword';
 import Navigation from './components/Navigation';
 import TermsGate from './components/TermsGate';
+import DemoImportGate from './components/DemoImportGate';
 
 import Items from './pages/Items';
 import Feed from './pages/Feed';
@@ -321,6 +322,7 @@ const ProtectedRoute: React.FC<{ children: React.JSX.Element }> = ({ children })
 		<>
 			<Navigation children={children} />
 			<TermsGate />
+			<DemoImportGate />
 		</>
 	);
 };

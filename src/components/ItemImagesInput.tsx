@@ -11,7 +11,7 @@ import { NO_DRAG_ATTR, preventTouchContextMenu, SUPPRESS_CLICK_MS, useGuardedLis
 import { useSnackbar } from '../lib/snackbar';
 import { ItemImageDraft } from '../lib/useSupabase/types';
 import { remoteUrlToDataUrl } from '../lib/useSupabase/utils';
-import { cn } from '../lib/utils';
+import { cn, randomId } from '../lib/utils';
 import { SimpleTooltip } from './ui/tooltip';
 import { buzz } from '../lib/haptics';
 import { StorageImage } from './ui/storage-image';
@@ -19,7 +19,7 @@ import { StorageImage } from './ui/storage-image';
 export const MAX_ITEM_IMAGES = 6;
 
 /** A brand-new (not yet persisted) draft image, with a unique client-side identity. */
-export const newImageDraft = (url: string, source?: string): ItemImageDraft => ({ url, source, tempId: crypto.randomUUID() });
+export const newImageDraft = (url: string, source?: string): ItemImageDraft => ({ url, source, tempId: randomId() });
 
 /**
  * Returns a function that downloads a scraped remote image and adds it to the
