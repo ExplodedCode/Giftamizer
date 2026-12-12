@@ -4,7 +4,7 @@ import ReactGA from 'react-ga4';
 
 import { Archive, ArrowLeft, ArrowRight, Check, ClipboardList, Gift, Info, PartyPopper, ShoppingCart, Sparkles, Trash2, TriangleAlert, Users } from 'lucide-react';
 
-import { useChecklist, useGetItems, useGetLists, useGetProfile, useGetTour, useUpdateAvatar, useUpdateProfileFeatures, useUpdateTour, type ProfileFeatures } from '../../lib/useSupabase';
+import { useChecklist, useGetItems, useGetLists, useGetProfile, useGetTour, useSupabase, useUpdateAvatar, useUpdateProfileFeatures, useUpdateTour, type ProfileFeatures } from '../../lib/useSupabase';
 import { useSnackbar } from '../../lib/snackbar';
 import { cn } from '../../lib/utils';
 
@@ -22,6 +22,7 @@ import { FEATURE_COPY } from './copy';
 import { CURRENT_TERMS_VERSION } from '../../lib/terms';
 import { errorMessage } from '../../lib/contentFilter';
 import { useDemo } from '../../lib/demo/DemoContext';
+import { getDemoImportHold, isDemoClient, subscribeDemoImportHold } from '../../lib/demo/flag';
 
 const STEPS = ['welcome', 'profile', 'sharing', 'tidy', 'done'] as const;
 const LAST_STEP = STEPS.length - 1;
@@ -45,6 +46,7 @@ export default function WelcomeDialog() {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const { enqueueSnackbar } = useSnackbar();
+	const { client } = useSupabase();
 
 	const { data: tour } = useGetTour();
 	const { data: profile } = useGetProfile();
@@ -58,7 +60,10 @@ export default function WelcomeDialog() {
 
 	// Not over Settings: its form reads the profile once, and would later save stale switches back.
 	// waits for the TermsGate, so the two dialogs never stack
-	const eligible = !!tour && !!profile && (profile.terms_version ?? 0) >= CURRENT_TERMS_VERSION && !tour.welcome && !location.pathname.startsWith('/account');
+	// and for DemoImportGate, which may bring over a finished welcome from the demo
+	const importHold = React.useSyncExternalStore(subscribeDemoImportHold, getDemoImportHold) && !isDemoClient(client);
+	const eligible =
+		!!tour && !!profile && (profile.terms_version ?? 0) >= CURRENT_TERMS_VERSION && !tour.welcome && !location.pathname.startsWith('/account') && !importHold;
 
 	const [open, setOpen] = React.useState(false);
 	// Set when the user closes it. `tour.welcome` is saved in the background, and until that lands the

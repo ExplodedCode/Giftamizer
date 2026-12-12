@@ -45,7 +45,12 @@ Outside `lib/demo`, the demo touches:
 
 ## Converting to an account
 
-`DemoImportGate` asks once ("Add to my account" / "Start fresh"), and only when the signed-in account was **created after** the visitor chose to keep the demo, so an existing account never gets demo data. It waits for the Terms dialog first.
+`DemoImportGate` asks once ("Add to my account" / "Start fresh"), and only to the account made for the demo, so an existing account never gets demo data:
+
+- The sign-up form records the id of the account it creates (`giftamizer.demo.pending.user`), and only that account is offered the demo, including after an email confirmation opened in another tab.
+- A Google or Apple sign-up can't record an id first, so then the account must have been created by this very sign-in (`last_sign_in_at` within two minutes of `created_at`, both server times) and not before the demo was kept.
+
+It waits for the Terms dialog first, and the welcome dialog waits for it (`setDemoImportHold` in `flag.ts`), so the two never stack. After an import the demo's finished welcome comes over with the profile.
 
 Only what the visitor made is copied: their items (with photos, list links, archived and favorite state, order), lists they created, groups they created (as owner, without the sample members), links between those lists and groups, and the profile settings they changed (bio, photo, features, start page, feed and email preferences, onboarding progress). A changed name pre-fills the sign-up form instead. Seeded rows are recorded when the demo starts (`DemoRecord.seeded`) and never copied. Claims, invites, shopping items for sample people and anything in Trash stay behind.
 

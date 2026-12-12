@@ -9,7 +9,7 @@ import { CURRENT_TERMS_VERSION } from '../lib/terms';
 import { canUseGoogle } from '../lib/platform';
 
 import { Lock, Sparkles } from 'lucide-react';
-import { getPendingImportId } from '../lib/demo/flag';
+import { getPendingImportId, setPendingImportUser } from '../lib/demo/flag';
 
 import { AppleIcon, GoogleIcon } from '../components/SvgIcons';
 import { Button } from '../components/ui/button';
@@ -79,6 +79,9 @@ export default function SignUp() {
 				},
 			},
 		});
+
+		// the demo waiting for this account is offered to it alone (DemoImportGate), before it signs in
+		if (data.user && fromDemo) setPendingImportUser(data.user.id);
 
 		if (data.user && setUser) {
 			setUser(data.user);
