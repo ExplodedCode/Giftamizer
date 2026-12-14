@@ -7,6 +7,7 @@ import { useSupabase } from '../lib/useSupabase';
 import { FeedEvent } from '../lib/useSupabase/types';
 import { cn } from '../lib/utils';
 
+import { ITEM_DETAIL_PARAM } from './ItemDetail';
 import { UserAvatar } from './ui/avatar';
 import { Chip } from './ui/chip';
 import { StorageImage } from './ui/storage-image';
@@ -38,7 +39,8 @@ function eventLink(event: FeedEvent): string {
 			if (!g || !event.item) return '/groups';
 			// child lists are listed as `${user_id}_${list_id}` members
 			const member = event.item.child_list_id ? `${event.item.user_id}_${event.item.child_list_id}` : event.item.user_id;
-			return `/groups/${g}/${member}`;
+			// opens the item's detail dialog over their list (or says it's gone, if it since was)
+			return `/groups/${g}/${member}?${ITEM_DETAIL_PARAM}=${encodeURIComponent(event.item.id)}`;
 		}
 		case 'item_removed':
 			// you claimed it - your shopping list is where you act on it
