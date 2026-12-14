@@ -4,14 +4,146 @@ import { Check, ChevronRight, Circle } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
+/** How long after a press outside an open menu is released its click may still arrive. Touch clicks can come a little late. */
+const OUTSIDE_CLICK_GRACE_MS = 400;
+
+interface MenuOpenState {
+	open: boolean;
+	setOpen: (open: boolean) => void;
+}
+const MenuOpenContext = React.createContext<MenuOpenState | null>(null);
+
+/** Radix's root with its open state held here, so the trigger and content below can open and close it themselves. */
+function DropdownMenu({ open: openProp, defaultOpen = false, onOpenChange, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+	const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+	const open = openProp ?? uncontrolledOpen;
+
+	const openRef = React.useRef(open);
+	openRef.current = open;
+
+	const setOpen = React.useCallback(
+		(next: boolean) => {
+			if (next === openRef.current) return;
+			openRef.current = next;
+			if (openProp === undefined) setUncontrolledOpen(next);
+			onOpenChange?.(next);
+		},
+		[openProp, onOpenChange]
+	);
+
+	const state = React.useMemo(() => ({ open, setOpen }), [open, setOpen]);
+
+	return (
+		<MenuOpenContext.Provider value={state}>
+			<DropdownMenuPrimitive.Root open={open} onOpenChange={setOpen} {...props} />
+		</MenuOpenContext.Provider>
+	);
+}
+
+/**
+ * Radix opens a menu on pointerdown, but on a touch screen that is also how a
+ * swipe starts: scrolling past the button would open the menu under the
+ * finger, and lifting it would pick whichever item it landed on. Touch and pen
+ * presses are left alone and open the menu on their click instead, which the
+ * browser only sends for a tap that didn't move. Mouse and keyboard keep
+ * Radix's behavior.
+ */
+function DropdownMenuTrigger({ onPointerDown, onClick, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+	const menu = React.useContext(MenuOpenContext);
+	const tapRef = React.useRef(false);
+
+	return (
+		<DropdownMenuPrimitive.Trigger
+			{...props}
+			onPointerDown={(e) => {
+				onPointerDown?.(e);
+				tapRef.current = !!menu && e.pointerType !== 'mouse';
+				// skips Radix's own handler, which opens the menu now
+				if (tapRef.current) e.preventDefault();
+			}}
+			onClick={(e) => {
+				onClick?.(e);
+				// detail is 0 for a click made by the keyboard, which Radix already handled on keydown
+				if (!menu || !tapRef.current || e.defaultPrevented || e.detail === 0 || props.disabled) return;
+				tapRef.current = false;
+				menu.setOpen(!menu.open);
+			}}
+		/>
+	);
+}
+
+/** Ends the guard armed by the latest press outside an open menu. */
+let endOutsideClickGuard: (() => void) | undefined;
+
+/**
+ * Swallows the click a press outside an open menu produces, and closes the
+ * menu. Without this, Radix closes the menu as the press starts and gives the
+ * page its pointer events back straight away, so the click still lands on
+ * whatever was under the pointer: a card or list row behind the menu opens
+ * when all you meant was to close the menu. The guard lets go once that click
+ * is swallowed, when the press is cancelled (it became a scroll), when the next
+ * press starts, or shortly after release if no click follows.
+ */
+function guardOutsideClick(close: () => void) {
+	endOutsideClickGuard?.();
+
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const swallow = (e: MouseEvent) => {
+		e.preventDefault();
+		e.stopPropagation();
+		end();
+		// On touch, Radix waits for this very click to close the menu, and it never gets it now.
+		close();
+	};
+	const release = () => {
+		clearTimeout(timer);
+		timer = setTimeout(end, OUTSIDE_CLICK_GRACE_MS);
+	};
+	const end = () => {
+		clearTimeout(timer);
+		window.removeEventListener('click', swallow, true);
+		window.removeEventListener('pointerup', release, true);
+		window.removeEventListener('pointercancel', end, true);
+		window.removeEventListener('pointerdown', end, true);
+		if (endOutsideClickGuard === end) endOutsideClickGuard = undefined;
+	};
+
+	// Capture on window runs before any other listener, React's included.
+	window.addEventListener('click', swallow, true);
+	window.addEventListener('pointerup', release, true);
+	window.addEventListener('pointercancel', end, true);
+	// Added while the arming press is already past window, so only the next press ends it.
+	window.addEventListener('pointerdown', end, true);
+	endOutsideClickGuard = end;
+}
+
+/** While the menu is open, a press outside every open menu only closes it. */
+function useOutsidePressOnlyCloses(menu: MenuOpenState | null) {
+	const open = !!menu?.open;
+	const setOpen = menu?.setOpen;
+
+	React.useEffect(() => {
+		if (!open || !setOpen) return;
+
+		const onPointerDown = (e: PointerEvent) => {
+			if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
+			guardOutsideClick(() => setOpen(false));
+		};
+
+		// Capture, so it's armed before Radix (or anything else) reacts to the press.
+		document.addEventListener('pointerdown', onPointerDown, true);
+		return () => document.removeEventListener('pointerdown', onPointerDown, true);
+	}, [open, setOpen]);
+}
+
 function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+	useOutsidePressOnlyCloses(React.useContext(MenuOpenContext));
+
 	return (
 		<DropdownMenuPrimitive.Portal>
 			<DropdownMenuPrimitive.Content
