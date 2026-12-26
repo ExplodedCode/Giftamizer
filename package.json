@@ -69,7 +69,7 @@
 		"use-debounce": "^10.1.1"
 	},
 	"scripts": {
-		"dev": "vite",
+		"dev": "vite --host",
 		"start": "vite --host",
 		"build": "tsc --noEmit && vite build",
 		"build:dev": "tsc --noEmit && vite build --mode development",
